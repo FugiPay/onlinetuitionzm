@@ -73,13 +73,13 @@ export default function LiveClass() {
         </div>
       )}
 
-      {isTeacher && <p className="hint">Tip: use the Record button inside the class to save it. Recordings appear below for your enrolled students.</p>}
+      {isTeacher && data.inPlatform && <p className="hint">Tip: use the Record button inside the class to save it. Recordings appear below for your enrolled students.</p>}
 
       <nav className="tabs">
-        <button className={tab === 'recordings' ? 'active' : ''} onClick={() => setTab('recordings')}>Recordings</button>
-        <button className={tab === 'attendance' ? 'active' : ''} onClick={() => setTab('attendance')}>{isTeacher ? 'Attendance register' : 'My attendance'}</button>
+        {data.inPlatform && <button className={tab === 'recordings' ? 'active' : ''} onClick={() => setTab('recordings')}>Recordings</button>}
+        <button className={tab === 'attendance' || !data.inPlatform ? 'active' : ''} onClick={() => setTab('attendance')}>{isTeacher ? 'Attendance register' : 'My attendance'}</button>
       </nav>
-      {tab === 'recordings' ? <Recordings id={id} /> : <AttendanceView id={id} teacher={isTeacher || data.role === 'admin'} />}
+      {tab === 'recordings' && data.inPlatform ? <Recordings id={id} /> : <AttendanceView id={id} teacher={isTeacher || data.role === 'admin'} />}
     </div>
   );
 }

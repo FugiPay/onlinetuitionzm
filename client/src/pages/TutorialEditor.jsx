@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, DAYS } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { useFeatures } from '../features.js';
 
 const GRADES = Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`);
 const EMPTY = {
@@ -10,6 +11,7 @@ const EMPTY = {
 };
 
 export default function TutorialEditor() {
+  const features = useFeatures();
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -84,8 +86,10 @@ export default function TutorialEditor() {
         <p className="hint">{t.billing === 'term'
           ? 'Students pay once and attend every class between these dates. Enrollment closes after the end date.'
           : 'Students pay each month to keep their seat. This is the standard option.'}</p>
-        <label>Live class link<input type="url" value={t.meetingLink || ''} onChange={(e) => set('meetingLink', e.target.value)} placeholder="Optional: Zoom, Google Meet or Teams link" /></label>
-        <p className="hint">Classes run in the onlinetuitionzm classroom. This link is only used if in-platform video is switched off, and only enrolled students see it.</p>
+        <label>Live class link<input type="url" value={t.meetingLink || ''} onChange={(e) => set('meetingLink', e.target.value)} placeholder={features.video ? 'Optional: Zoom, Google Meet or Teams link' : 'Zoom, Google Meet or Teams link'} /></label>
+        <p className="hint">{features.video
+          ? 'Classes run in the onlinetuitionzm classroom. This link is only used if in-platform video is switched off, and only enrolled students see it.'
+          : 'Students join your class on this link (Zoom, Google Meet or Teams), so add one before your first class. Only enrolled students see it.'}</p>
 
         <fieldset>
           <legend>Weekly schedule</legend>

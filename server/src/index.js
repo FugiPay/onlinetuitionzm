@@ -18,6 +18,7 @@ import familyRoutes from './routes/family.js';
 import testRoutes from './routes/tests.js';
 import reviewRoutes from './routes/reviews.js';
 import { startReminderLoop } from './services/reminders.js';
+import { liveVideoEnabled } from './services/daily.js';
 import { migrateBilling } from './migrations.js';
 
 const app = express();
@@ -38,6 +39,8 @@ app.use(
 app.use(cors({ origin: [config.clientUrl, ...config.corsOrigins] }));
 app.use(express.json({ limit: '1mb' }));
 
+// Which optional services are switched on, so the site only promises what works
+app.get('/api/features', (_req, res) => res.json({ sms: config.sms.provider !== 'log', video: liveVideoEnabled() }));
 app.get('/api/health', (_req, res) => res.json({ ok: mongoose.connection.readyState === 1, db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected', paymentsMock: config.paymentsMock }));
 app.use('/api/auth', authRoutes);
 app.use('/api/tutorials', tutorialRoutes);

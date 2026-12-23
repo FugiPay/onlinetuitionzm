@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { useFeatures } from '../features.js';
 import { useApi } from '../useApi.js';
 
 function AccountChecks() {
@@ -79,6 +80,7 @@ function ChangePassword() {
 }
 
 export default function Settings() {
+  const features = useFeatures();
   const { user, refresh } = useAuth();
   const [form, setForm] = useState({
     name: user.name, phone: user.phone || '', guardianName: user.guardianName || '',
@@ -103,7 +105,7 @@ export default function Settings() {
   return (
     <div className="settings-stack">
     <form className="card form narrow-card" onSubmit={save}>
-      <h2 className="mt0">Profile and reminders</h2>
+      <h2 className="mt0">{features.sms ? 'Profile and reminders' : 'Profile'}</h2>
       <label>Full name<input required value={form.name} onChange={set('name')} /></label>
       <label>Phone<input type="tel" value={form.phone} onChange={set('phone')} placeholder="0977 123 456" /></label>
       {user.role === 'student' && (
@@ -112,11 +114,15 @@ export default function Settings() {
           <label>Guardian phone<input type="tel" value={form.guardianPhone} onChange={set('guardianPhone')} /></label>
         </div>
       )}
-      <label className="check">
-        <input type="checkbox" checked={form.smsReminders} onChange={set('smsReminders')} />
-        Text me a reminder before each class
-      </label>
-      {user.role === 'student' && <p className="hint">Reminders go to the guardian's phone if it's set, otherwise to the student's phone.</p>}
+      {features.sms && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={form.smsReminders} onChange={set('smsReminders')} />
+            Text me a reminder before each class
+          </label>
+          {user.role === 'student' && <p className="hint">Reminders go to the guardian's phone if it's set, otherwise to the student's phone.</p>}
+        </>
+      )}
       {family.data && (
         <div className="family-code">
           <span>Family code</span>

@@ -37,7 +37,7 @@ export function Privacy() {
 
       <h2>Why we use it</h2>
       <ul>
-        <li>To run your account and the tutorials you join, including class reminders by SMS.</li>
+        <li>To run your account and the tutorials you join, including class reminders by SMS when that service is switched on.</li>
         <li>To take payments, pay teachers their share, and handle refunds.</li>
         <li>To check that email addresses and phone numbers belong to the people using them, and to help you reset a forgotten password.</li>
         <li>To keep children safe and the service secure, for example by approving teachers before they can teach.</li>
@@ -53,7 +53,7 @@ export function Privacy() {
       <ul>
         <li><b>Teachers</b> see the names and grades of students in their tutorials, and guardian contact details for their classes.</li>
         <li><b>Linked parents</b> see their child's classes, tests and payments.</li>
-        <li><b>Service providers</b> that work for us: Flutterwave (payments and payouts), Daily (live video and recordings), Africa's Talking (SMS), Resend (email), Google Firebase (website hosting), Render (our server) and MongoDB Atlas (our database). Some of these store information on servers outside Zambia.</li>
+        <li><b>Service providers</b> that work for us: Flutterwave (payments and payouts), Daily (live video and recordings, when used), Africa's Talking (SMS), Resend (email), Google Firebase (website hosting), Render (our server) and MongoDB Atlas (our database). Some of these store information on servers outside Zambia.</li>
         <li><b>Authorities</b>, when the law requires it.</li>
       </ul>
 

@@ -3,11 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../useApi.js';
 import { api, DAYS, endTime, money, termDates } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { useFeatures } from '../features.js';
 import { tintFor } from '../components/TutorialCard.jsx';
 import Reviews from '../components/Reviews.jsx';
 import { RatingBadge } from '../components/Stars.jsx';
 
 export default function TutorialDetail() {
+  const features = useFeatures();
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -82,7 +84,7 @@ export default function TutorialDetail() {
           {t.billing === 'term' && <p className="small"><b>Course runs {termDates(t)}</b></p>}
           {t.price > 0 && (t.billing === 'term'
             ? <p className="muted small">One payment covers every class from the start date to the end date. No monthly charges.</p>
-            : <p className="muted small">Billed monthly. Each payment covers every class for one month. We'll text a reminder before the next one is due.</p>)}
+            : <p className="muted small">Billed monthly. Each payment covers every class for one month.{features.sms ? " We'll text a reminder before the next one is due." : ''}</p>)}
           <p className="muted small">{Math.max(0, t.capacity - t.enrolledCount)} of {t.capacity} seats left</p>
           {t.access === 'teacher' && (
             <>

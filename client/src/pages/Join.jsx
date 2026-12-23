@@ -89,7 +89,7 @@ export default function JoinRole() {
           <h2 className="mt0"><span aria-hidden>{t.emoji}</span> {t.formTitle}</h2>
           <label>{role === 'student' ? 'Your full name' : 'Full name'}<input required autoComplete="name" onChange={set('name')} /></label>
           <label>Email<input type="email" required autoComplete="email" onChange={set('email')} /></label>
-          <label>Phone<input type="tel" autoComplete="tel" onChange={set('phone')} placeholder={role === 'teacher' ? 'For payouts and class reminders' : 'Used for mobile money'} /></label>
+          <label>Phone<input type="tel" autoComplete="tel" onChange={set('phone')} placeholder={role === 'teacher' ? 'For payouts' : 'Used for mobile money'} /></label>
           <label>Password<input type="password" required minLength={8} autoComplete="new-password" onChange={set('password')} /></label>
           <p className="hint">At least 8 characters.</p>
 
