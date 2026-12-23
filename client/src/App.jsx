@@ -9,6 +9,9 @@ import Dashboard from './pages/Dashboard.jsx';
 import TutorialEditor from './pages/TutorialEditor.jsx';
 import PaymentComplete from './pages/PaymentComplete.jsx';
 import Pricing from './pages/Pricing.jsx';
+import Learn from './pages/Learn.jsx';
+import SubjectHub from './pages/SubjectHub.jsx';
+import Activity from './pages/Activity.jsx';
 import Admin from './pages/Admin.jsx';
 import LiveClass from './pages/LiveClass.jsx';
 import TakeTest from './pages/TakeTest.jsx';
@@ -32,6 +35,9 @@ export default function App() {
         <Route path="join" element={<Join />} />
         <Route path="login" element={<Login />} />
         <Route path="pricing" element={<Pricing />} />
+        <Route path="learn" element={<Learn />} />
+        <Route path="learn/:subject" element={<SubjectHub />} />
+        <Route path="learn/:subject/:activity" element={<Activity />} />
         <Route path="dashboard/*" element={<Private><Dashboard /></Private>} />
         <Route path="tests/new" element={<Private><TestEditor /></Private>} />
         <Route path="tests/:id/edit" element={<Private><TestEditor /></Private>} />
