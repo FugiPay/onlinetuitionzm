@@ -98,6 +98,14 @@ Providers (`SMS_PROVIDER`):
 - **Admin → Users → Reset link**: a one-time link (valid 24 hours) to pass on privately, for anyone who can't receive the email or SMS.
 - Emails go through Resend when `EMAIL_PROVIDER=resend` and `RESEND_API_KEY` are set. Otherwise (`EMAIL_PROVIDER=log`, the default) they are printed in the server log. New passwords need at least 8 characters; existing shorter passwords keep working.
 
+## Terms, consent and sign-up checks
+
+- `/privacy` and `/terms` (in `client/src/pages/Legal.jsx`, linked in the footer). They are plain-language drafts for a lawyer to review. When they change, update the date there and `termsVersion` in `server/src/config.js`.
+- Sign-up requires agreeing to the terms. Students also need a parent or guardian's name and phone and a tick that the guardian agrees. The account stores `termsVersion`, `termsAcceptedAt` and `guardianConsentAt`.
+- New accounts get an email confirmation link (48 hours). Once emails are really sent (`EMAIL_PROVIDER=resend`), an account created since v1.11 must confirm its email before paying for a tutorial or the teacher onboarding fee. Free tutorials, sign-in and everything else stay open. Accounts created before v1.11 are never held back.
+- Phones can be confirmed with an SMS code from Settings once SMS is switched on. This is shown to admins but not required.
+- Admin → Users shows each account's checks, with **Mark email confirmed** for anyone whose email can't be reached.
+
 ## Learning Lab (free, no sign-in)
 
 `/learn` has free games for children, grouped by subject (`/learn/maths`, `/learn/english`, `/learn/science`, `/learn/social-studies`). Each subject page shows its games, the live tutorials whose subject matches, and study tips. The games are Times-table sprint, Fraction pizza, Listen and spell (uses the browser's speech), Word scramble, Sort it out (science sorting) and Know your Zambia. Stars and best scores are kept in the browser (`localStorage` key `otzm_learn`). On the front page the subject bubbles link to their subject page, the chalkboard asks a quick sum, and the study tips flip when tapped. Content lives in `client/src/learn/`.

@@ -1,3 +1,4 @@
+import { requireVerifiedEmail } from '../services/verification.js';
 import { Router } from 'express';
 import Payment from '../models/Payment.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -11,6 +12,7 @@ const router = Router();
 // Teacher pays the one-off onboarding fee
 router.post('/teacher-onboarding', requireAuth, requireRole('teacher'), async (req, res) => {
   if (req.user.teacherStatus !== 'pending_payment') throw new HttpError(409, 'Your onboarding fee is already paid');
+  requireVerifiedEmail(req.user);
   const payment = await Payment.create({
     user: req.user._id,
     purpose: 'teacher_onboarding',

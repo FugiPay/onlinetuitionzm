@@ -12,6 +12,8 @@ import Pricing from './pages/Pricing.jsx';
 import Learn from './pages/Learn.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
+import VerifyEmail from './pages/VerifyEmail.jsx';
+import { Privacy, Terms } from './pages/Legal.jsx';
 import SubjectHub from './pages/SubjectHub.jsx';
 import Activity from './pages/Activity.jsx';
 import Admin from './pages/Admin.jsx';
@@ -38,6 +40,9 @@ export default function App() {
         <Route path="login" element={<Login />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="reset-password" element={<ResetPassword />} />
+        <Route path="verify-email" element={<VerifyEmail />} />
+        <Route path="privacy" element={<Privacy />} />
+        <Route path="terms" element={<Terms />} />
         <Route path="pricing" element={<Pricing />} />
         <Route path="learn" element={<Learn />} />
         <Route path="learn/:subject" element={<SubjectHub />} />

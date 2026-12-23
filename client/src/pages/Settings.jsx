@@ -3,6 +3,46 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useApi } from '../useApi.js';
 
+function AccountChecks() {
+  const { user, checks, refresh } = useAuth();
+  const [code, setCode] = useState('');
+  const [step, setStep] = useState('');
+  const [msg, setMsg] = useState('');
+  if (!checks.email && !checks.sms) return null;
+  async function run(fn) {
+    setMsg('');
+    try { await fn(); } catch (err) { setMsg(err.message); }
+  }
+  return (
+    <div className="card form narrow-card">
+      <h2 className="mt0">Account checks</h2>
+      {checks.email && (
+        <p className="check-line">
+          <span>📧 Email <b>{user.email}</b></span>
+          {user.emailVerifiedAt ? <span className="ok">Confirmed ✓</span>
+            : <button className="btn btn-ghost btn-sm" onClick={() => run(async () => { await api('/auth/verify-email/resend', { method: 'POST' }); setMsg('Link sent. Check your inbox.'); })}>Send confirmation link</button>}
+        </p>
+      )}
+      {checks.sms && user.phone && (
+        <>
+          <p className="check-line">
+            <span>📱 Phone <b>{user.phone}</b></span>
+            {user.phoneVerifiedAt ? <span className="ok">Confirmed ✓</span>
+              : <button className="btn btn-ghost btn-sm" onClick={() => run(async () => { await api('/auth/verify-phone/send', { method: 'POST' }); setStep('code'); })}>Text me a code</button>}
+          </p>
+          {step === 'code' && !user.phoneVerifiedAt && (
+            <div className="row tight">
+              <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-label="Code from the SMS" />
+              <button className="btn btn-primary btn-sm" onClick={() => run(async () => { await api('/auth/verify-phone', { method: 'POST', body: { code } }); await refresh(); setStep(''); setMsg('Phone confirmed.'); })}>Confirm</button>
+            </div>
+          )}
+        </>
+      )}
+      {msg && <p className={/confirmed|sent/i.test(msg) ? 'ok' : 'alert'}>{msg}</p>}
+    </div>
+  );
+}
+
 function ChangePassword() {
   const { signIn } = useAuth();
   const [f, setF] = useState({ currentPassword: '', newPassword: '', confirm: '' });
@@ -88,6 +128,7 @@ export default function Settings() {
       {msg && <p className={msg === 'Saved' ? 'ok' : 'alert'}>{msg}</p>}
       <button className="btn btn-primary">Save</button>
     </form>
+    <AccountChecks />
     <ChangePassword />
     </div>
   );

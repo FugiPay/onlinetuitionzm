@@ -14,6 +14,24 @@ import { tintFor } from '../components/TutorialCard.jsx';
 const TITLES = /^(mr|mrs|ms|miss|dr|prof|sir|madam)\.?$/i;
 const firstName = (name) => name.split(/\s+/).find((w) => !TITLES.test(w)) || name;
 
+function EmailCheckBanner() {
+  const { user, checks } = useAuth();
+  const [state, setState] = useState('');
+  if (!checks.email || !user.verificationRequired || user.emailVerifiedAt) return null;
+  async function resend() {
+    setState('sending');
+    try { await api('/auth/verify-email/resend', { method: 'POST' }); setState('sent'); } catch (err) { setState(err.message); }
+  }
+  return (
+    <div className="notice">
+      <span>📧 Please confirm your email address. We sent a link to <b>{user.email}</b>. You'll need it before paying for a tutorial{user.role === 'teacher' ? ' or the onboarding fee' : ''}.</span>
+      {state === 'sent' ? <span className="ok">Sent! Check your inbox and spam folder.</span>
+        : <button className="btn btn-sun btn-sm" disabled={state === 'sending'} onClick={resend}>{state === 'sending' ? 'Sending…' : 'Send it again'}</button>}
+      {state && !['sent', 'sending'].includes(state) && <span className="alert">{state}</span>}
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const isTeacher = user.role === 'teacher';
@@ -28,6 +46,7 @@ export default function Dashboard() {
         {isTeacher && user.teacherStatus === 'active' && <Link className="btn btn-primary" to="/teach/new">+ New tutorial</Link>}
         {!isTeacher && <Link className="btn btn-primary" to="/tutorials">Find a tutorial</Link>}
       </div>
+      <EmailCheckBanner />
       <nav className="tabs">
         <NavLink end to="/dashboard">{isTeacher ? 'My tutorials' : isParent ? 'My children' : 'My classes'}</NavLink>
         <NavLink to="/dashboard/timetable">Timetable</NavLink>

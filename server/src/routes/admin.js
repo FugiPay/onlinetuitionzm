@@ -96,6 +96,7 @@ router.patch('/users/:id', async (req, res) => {
   const user = await User.findById(req.params.id);
   if (!user) throw new HttpError(404, 'User not found');
   if (typeof req.body.disabled === 'boolean') user.disabled = req.body.disabled;
+  if (req.body.emailVerified === true && !user.emailVerifiedAt) user.emailVerifiedAt = new Date();
   await user.save();
   res.json({ user: user.toPublic() });
 });

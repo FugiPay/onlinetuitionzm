@@ -8,6 +8,7 @@ import { sendEmail, simpleEmail } from '../services/email.js';
 import { sendSms } from '../services/sms.js';
 import { issueLinkToken, issueCode, findLinkToken, checkCode, consume } from '../services/authTokens.js';
 import AuthToken from '../models/AuthToken.js';
+import { checksAvailable, sendEmailCheck, sendPhoneCheck } from '../services/verification.js';
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 50 });
@@ -35,15 +36,28 @@ router.post('/register', limiter, async (req, res) => {
   if (role === 'teacher') fields.push('subjects', 'bio');
   const data = pick(req.body, fields);
   if (!data.password || data.password.length < MIN_PASSWORD) throw new HttpError(400, `Password must be at least ${MIN_PASSWORD} characters`);
+  if (req.body.acceptTerms !== true) throw new HttpError(400, 'Please agree to the Terms of Use and Privacy Policy');
+  if (role === 'student') {
+    if (!String(data.guardianName || '').trim() || !String(data.guardianPhone || '').trim()) {
+      throw new HttpError(400, "Please add your parent or guardian's name and phone number");
+    }
+    if (req.body.guardianConsent !== true) throw new HttpError(400, 'A parent or guardian needs to agree before a student can join');
+  }
   if (await User.exists({ email: String(data.email || '').toLowerCase() })) {
     throw new HttpError(409, 'An account with this email already exists');
   }
+  const now = new Date();
   const user = await User.create({
     ...data,
     role,
     teacherStatus: role === 'teacher' ? 'pending_payment' : undefined,
+    termsVersion: config.termsVersion,
+    termsAcceptedAt: now,
+    guardianConsentAt: role === 'student' ? now : undefined,
+    verificationRequired: true,
   });
-  res.status(201).json({ token: signToken(user), user: user.toPublic() });
+  await sendEmailCheck(user).catch((err) => console.error('Confirmation email failed:', err.message));
+  res.status(201).json({ token: signToken(user), user: user.toPublic(), checks: checksAvailable() });
 });
 
 router.post('/login', limiter, async (req, res) => {
@@ -131,13 +145,44 @@ router.post('/change-password', requireAuth, resetLimiter, async (req, res) => {
   res.json({ token: signToken(user), user: user.toPublic() });
 });
 
-router.get('/me', requireAuth, (req, res) => res.json({ user: req.user.toPublic() }));
+router.get('/me', requireAuth, (req, res) => res.json({ user: req.user.toPublic(), checks: checksAvailable() }));
+
+// Sign-up checks: confirm email (link) and phone (SMS code)
+router.post('/verify-email', resetLimiter, async (req, res) => {
+  const t = await findLinkToken(String(req.body.token || ''), 'verify_email');
+  if (!t) throw new HttpError(410, 'This confirmation link has expired or was already used. Sign in and ask for a new one from My space.');
+  await consume(t);
+  const user = await User.findByIdAndUpdate(t.user, { emailVerifiedAt: new Date() }, { returnDocument: 'after' });
+  res.json({ ok: true, email: user?.email });
+});
+
+router.post('/verify-email/resend', requireAuth, resetLimiter, async (req, res) => {
+  if (req.user.emailVerifiedAt) return res.json({ ok: true, already: true });
+  await sendEmailCheck(req.user);
+  res.json({ ok: true });
+});
+
+router.post('/verify-phone/send', requireAuth, resetLimiter, async (req, res) => {
+  if (!checksAvailable().sms) throw new HttpError(503, "Text messages aren't switched on yet, so phone numbers can't be confirmed for now");
+  await sendPhoneCheck(req.user);
+  res.json({ ok: true });
+});
+
+router.post('/verify-phone', requireAuth, resetLimiter, async (req, res) => {
+  const t = await checkCode(req.user._id, 'verify_phone', req.body.code);
+  if (!t || !(await consume(t))) throw new HttpError(400, 'That code is wrong or has expired. Ask for a new one.');
+  req.user.phoneVerifiedAt = new Date();
+  await req.user.save();
+  res.json({ user: req.user.toPublic() });
+});
 
 router.patch('/me', requireAuth, async (req, res) => {
   const fields = ['name', 'phone', 'smsReminders'];
   if (req.user.role === 'student') fields.push('gradeLevel', 'guardianName', 'guardianPhone');
   if (req.user.role === 'teacher') fields.push('subjects', 'bio');
+  const oldPhone = req.user.phone;
   Object.assign(req.user, pick(req.body, fields));
+  if (req.user.phone !== oldPhone) req.user.phoneVerifiedAt = undefined;
   await req.user.save();
   res.json({ user: req.user.toPublic() });
 });

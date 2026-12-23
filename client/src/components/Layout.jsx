@@ -66,6 +66,8 @@ export default function Layout() {
             {contact?.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}
             {contact?.phone && <a href={`tel:${contact.phone.replace(/\s/g, '')}`}>{contact.phone}</a>}
             {contact?.address && <span>{contact.address}</span>}
+            <Link to="/privacy">Privacy Policy</Link>
+            <Link to="/terms">Terms of Use</Link>
           </div>
         </div>
         <div className="container footer-note">© {new Date().getFullYear()} onlinetuitionzm, a {contact?.company || 'FugiPay Technology Limited'} company · Payments secured by Flutterwave</div>

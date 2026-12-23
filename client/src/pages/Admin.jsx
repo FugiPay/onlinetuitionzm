@@ -132,6 +132,10 @@ function Users() {
     const res = await api(`/admin/users/${u._id}/reset-link`, { method: 'POST' });
     setLink({ name: u.name, ...res });
   }
+  async function confirmEmail(u) {
+    await api(`/admin/users/${u._id}`, { method: 'PATCH', body: { emailVerified: true } });
+    reload();
+  }
   async function toggle(u) {
     await api(`/admin/users/${u._id}`, { method: 'PATCH', body: { disabled: !u.disabled } });
     reload();
@@ -157,7 +161,7 @@ function Users() {
         </div>
       )}
       <table className="table">
-        <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Phone</th><th>Joined</th><th /></tr></thead>
+        <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Phone</th><th>Joined</th><th>Checks</th><th /></tr></thead>
         <tbody>
           {data?.users.map((u) => (
             <tr key={u._id} className={u.disabled ? 'dim' : ''}>
@@ -166,7 +170,14 @@ function Users() {
               <td>{u.email}</td>
               <td>{u.phone}</td>
               <td>{new Date(u.createdAt).toLocaleDateString()}</td>
+              <td className="nowrap small" title="Email and phone confirmed?">
+                {!u.verificationRequired ? <span className="muted">Before checks</span> : <>
+                  <span className={u.emailVerifiedAt ? 'ok' : 'muted'}>✉ {u.emailVerifiedAt ? '✓' : '…'}</span>{' '}
+                  <span className={u.phoneVerifiedAt ? 'ok' : 'muted'}>📱 {u.phoneVerifiedAt ? '✓' : '…'}</span>
+                </>}
+              </td>
               <td className="nowrap">
+                {u.verificationRequired && !u.emailVerifiedAt && <button className="btn btn-ghost btn-sm" onClick={() => confirmEmail(u)}>Mark email confirmed</button>}
                 <button className="btn btn-ghost btn-sm" onClick={() => resetLink(u)}>Reset link</button>
                 {u.role !== 'admin' && <button className="btn btn-ghost btn-sm" onClick={() => toggle(u)}>{u.disabled ? 'Unblock' : 'Block'}</button>}
               </td>

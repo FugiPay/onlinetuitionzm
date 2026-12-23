@@ -25,6 +25,14 @@ const userSchema = new mongoose.Schema(
     teacherReviewNote: { type: String, trim: true }, // reason shown to the teacher if rejected or suspended
     disabled: { type: Boolean, default: false },
     passwordChangedAt: Date, // sign-ins from before this moment stop working
+    // Terms and consent, recorded at sign-up (accounts made before v1.11 have none)
+    termsVersion: String,
+    termsAcceptedAt: Date,
+    guardianConsentAt: Date, // students: a parent or guardian agreed
+    // Sign-up checks. Only accounts created since v1.11 have verificationRequired, so older accounts are never held back.
+    verificationRequired: { type: Boolean, default: false },
+    emailVerifiedAt: Date,
+    phoneVerifiedAt: Date,
     smsReminders: { type: Boolean, default: true }, // admin can block any account from signing in
     // Where this teacher's share of student payments settles (a Flutterwave subaccount)
     payout: {

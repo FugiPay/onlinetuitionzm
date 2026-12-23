@@ -95,9 +95,12 @@ export const config = {
   email: {
     provider: process.env.EMAIL_PROVIDER || (process.env.RESEND_API_KEY ? 'resend' : 'log'),
     resendApiKey: process.env.RESEND_API_KEY,
+    resendUrl: process.env.RESEND_API_URL || 'https://api.resend.com',
     from: process.env.EMAIL_FROM || 'onlinetuitionzm <no-reply@fugipay.com>',
     replyTo: realValue(process.env.CONTACT_EMAIL) || 'hello@fugipay.com',
   },
+  // Current version of the Terms of Use and Privacy Policy (shown in the footer; stored when someone agrees)
+  termsVersion: '2026-12-23',
   // Monthly tutorials: days after the paid period before access stops, and when to send renewal reminders
   renewalGraceDays: Number(process.env.RENEWAL_GRACE_DAYS ?? 3),
   renewalReminderDays: Number(process.env.RENEWAL_REMINDER_DAYS ?? 3),

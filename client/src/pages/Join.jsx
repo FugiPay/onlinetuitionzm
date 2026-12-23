@@ -20,7 +20,7 @@ export default function Join() {
     setBusy(true);
     setError('');
     try {
-      const body = { ...form, role };
+      const body = { ...form, role, acceptTerms: !!form.acceptTerms, guardianConsent: role === 'student' && !!form.guardianConsent };
       if (role === 'teacher') body.subjects = (form.subjects || '').split(',').map((s) => s.trim()).filter(Boolean);
       signIn(await api('/auth/register', { method: 'POST', body }));
       const next = params.get('next');
@@ -61,9 +61,13 @@ export default function Join() {
               </select>
             </label>
             <div className="row">
-              <label>Parent or guardian<input onChange={set('guardianName')} /></label>
-              <label>Guardian phone<input type="tel" onChange={set('guardianPhone')} /></label>
+              <label>Parent or guardian's name<input required onChange={set('guardianName')} /></label>
+              <label>Guardian's phone<input type="tel" required onChange={set('guardianPhone')} /></label>
             </div>
+            <label className="check consent">
+              <input type="checkbox" required checked={!!form.guardianConsent} onChange={(e) => setForm({ ...form, guardianConsent: e.target.checked })} />
+              <span>My parent or guardian named above knows about this account and agrees to me using onlinetuitionzm, including live video classes.</span>
+            </label>
           </>
         ) : role === 'parent' ? (
           <p className="hint">After signing up, link your child with the family code from their account.</p>
@@ -74,6 +78,10 @@ export default function Join() {
             <p className="hint">After signing up you'll pay a small one-off onboarding fee to start hosting tutorials.</p>
           </>
         )}
+        <label className="check consent">
+          <input type="checkbox" required checked={!!form.acceptTerms} onChange={(e) => setForm({ ...form, acceptTerms: e.target.checked })} />
+          <span>I agree to the <Link to="/terms" target="_blank">Terms of Use</Link> and have read the <Link to="/privacy" target="_blank">Privacy Policy</Link>.</span>
+        </label>
         {error && <p className="alert">{error}</p>}
         <button className="btn btn-primary btn-lg block" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
         <p className="muted small center">Already have an account? <Link to="/login">Sign in</Link></p>

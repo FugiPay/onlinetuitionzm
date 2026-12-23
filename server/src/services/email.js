@@ -8,7 +8,7 @@ export async function sendEmail({ to, subject, text, html }) {
     return { ok: true, logged: true };
   }
   if (email.provider === 'resend') {
-    const res = await fetch('https://api.resend.com/emails', {
+    const res = await fetch(`${email.resendUrl}/emails`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${email.resendApiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: email.from, to: [to], reply_to: email.replyTo, subject, text, html }),

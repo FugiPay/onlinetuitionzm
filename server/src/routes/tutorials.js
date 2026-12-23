@@ -6,6 +6,7 @@ import { optionalAuth, requireAuth, requireActiveTeacher, requireRole } from '..
 import { createCheckout, newTxRef } from '../services/flutterwave.js';
 import { config } from '../config.js';
 import { HttpError, pick } from '../utils.js';
+import { requireVerifiedEmail } from '../services/verification.js';
 import { canRenew, endOfDay, nextPeriod } from '../services/billing.js';
 
 const router = Router();
@@ -130,6 +131,7 @@ router.post('/:id/enroll', requireAuth, requireRole('student', 'parent'), async 
     return res.json({ enrolled: true });
   }
 
+  requireVerifiedEmail(req.user); // paid tutorials only: free tasters stay open
   const subaccountId = t.teacher.payout?.subaccountId;
   if (!subaccountId) throw new HttpError(409, "This teacher can't accept payments yet. Please try again later.");
   const commissionPercent = config.commissionPercent;
