@@ -36,7 +36,7 @@ export default function SubjectHub() {
       {!loading && tutorials.length === 0 && (
         <div className="empty-note">
           <p>No live {s.name} classes are open right now. New teachers join all the time, so check back soon.</p>
-          <Link className="btn btn-outline btn-sm" to="/join?role=teacher">Are you a {s.name} teacher? Teach here</Link>
+          <Link className="btn btn-outline btn-sm" to="/join/teacher">Are you a {s.name} teacher? Teach here</Link>
         </div>
       )}
       <div className="grid-cards">{tutorials.map((t) => <TutorialCard key={t._id} t={t} />)}</div>

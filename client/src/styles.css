@@ -440,3 +440,64 @@ a.bubble:hover, a.bubble:focus-visible { box-shadow: 0 0 0 3px var(--sun), var(-
 .legal { max-width: 780px; }
 .legal h2 { font-size: 1.3rem; margin-top: 1.8em; }
 .legal li { margin-bottom: .4rem; }
+
+/* ---------- Role themes (v1.12): sign-up pages and dashboards ---------- */
+.theme-student {
+  --primary: #2563eb; --primary-dark: #1e40af; --theme-soft: #e3efff; --theme-softer: #f3f8ff;
+  --theme-accent: var(--sun); --theme-glow: radial-gradient(900px 360px at 90% -10%, #fff0c2, transparent 60%), radial-gradient(700px 320px at -10% 110%, #d8e8ff, transparent 60%);
+}
+.theme-parent {
+  --primary: #7c3aed; --primary-dark: #5b21b6; --theme-soft: #efe7ff; --theme-softer: #faf7ff;
+  --theme-accent: #ffb4a2; --theme-glow: radial-gradient(900px 360px at 90% -10%, #ffe4dc, transparent 60%), radial-gradient(700px 320px at -10% 110%, #ece3ff, transparent 60%);
+}
+.theme-teacher {
+  --primary: #0f766e; --primary-dark: #115e59; --theme-soft: #d9f3ee; --theme-softer: #f2fbf9;
+  --theme-accent: var(--coral); --theme-glow: radial-gradient(900px 360px at 90% -10%, #ffe0d6, transparent 60%), radial-gradient(700px 320px at -10% 110%, #d3f0e9, transparent 60%);
+}
+.theme-student .eyebrow, .theme-parent .eyebrow, .theme-teacher .eyebrow { color: var(--primary); }
+
+/* Chooser */
+.join-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; margin: 1.5rem 0 2rem; }
+@media (max-width: 860px) { .join-choices { grid-template-columns: 1fr; } }
+.join-choice { display: flex; flex-direction: column; gap: .4rem; padding: 1.6rem; border-radius: 22px; background: var(--theme-soft); color: var(--ink); text-decoration: none !important; border: 2px solid transparent; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.join-choice:hover, .join-choice:focus-visible { transform: translateY(-3px); border-color: var(--primary); box-shadow: var(--shadow); }
+.join-choice b { font-family: 'Fraunces', serif; font-size: 1.5rem; }
+.join-choice-emoji { font-size: 2.6rem; }
+.join-choice-go { margin-top: auto; padding-top: .6rem; color: var(--primary); font-weight: 800; }
+
+/* Role sign-up pages */
+.join-page { background: var(--theme-glow), var(--theme-softer); padding: 3rem 0 4rem; }
+.join-grid { display: grid; grid-template-columns: 1fr minmax(320px, 520px); gap: 3rem; align-items: start; }
+@media (max-width: 900px) { .join-grid { grid-template-columns: 1fr; gap: 1.5rem; } }
+.join-hero h1 { font-size: clamp(2rem, 4.2vw, 3rem); }
+.join-perks { list-style: none; padding: 0; margin: 1.5rem 0; display: grid; gap: .7rem; }
+.join-perks li { display: flex; gap: .8rem; align-items: center; background: #fff; border-radius: 14px; padding: .75rem 1rem; font-weight: 700; box-shadow: 0 1px 0 rgba(22, 48, 43, .05); }
+.join-perks li span { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 12px; background: var(--theme-soft); font-size: 1.2rem; flex: 0 0 auto; }
+.join-form { border-top: 6px solid var(--primary); }
+.join-form h2 { font-size: 1.4rem; }
+.join-switch a { white-space: nowrap; }
+.hero-parent { margin-top: 1rem; }
+.theme-student .join-form { border-radius: 26px; }
+.theme-student .join-perks li:nth-child(odd) { transform: rotate(-.6deg); }
+.theme-student .join-perks li:nth-child(even) { transform: rotate(.6deg); }
+.theme-teacher .join-hero h1, .theme-teacher .dash-hero h1 { letter-spacing: -.01em; }
+
+/* Role dashboards */
+.dash-page { background: var(--theme-glow), var(--theme-softer); min-height: 70vh; }
+.dash-hero { background: var(--theme-soft); border-radius: 24px; padding: 1.5rem 1.75rem; position: relative; overflow: hidden; }
+.dash-hero::after { content: ''; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: var(--theme-accent); opacity: .35; pointer-events: none; }
+.dash-hero > * { position: relative; z-index: 1; }
+.dash-mascot { display: inline-grid; place-items: center; width: 3rem; height: 3rem; border-radius: 16px; background: #fff; font-size: 1.7rem; vertical-align: middle; margin-right: .3rem; box-shadow: var(--shadow); }
+.dash-page .tabs a.active { color: var(--primary-dark); }
+.dash-page .card, .dash-page .tcard { border-color: color-mix(in srgb, var(--primary) 14%, var(--line)); }
+.theme-student .dash-hero { border-radius: 30px; }
+.theme-student .dash-mascot { transform: rotate(-6deg); }
+.theme-parent .dash-hero::after { width: 220px; height: 220px; right: -70px; top: -90px; }
+.theme-teacher .dash-hero { border-radius: 18px; border-left: 6px solid var(--primary); }
+.theme-teacher .dash-hero::after { border-radius: 30px; transform: rotate(20deg); }
+@media (max-width: 600px) {
+  .join-page { padding-top: 1.5rem; }
+  .join-perks { grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1rem 0; }
+  .join-perks li { font-size: .82rem; padding: .5rem .6rem; gap: .5rem; transform: none !important; }
+  .join-perks li span { width: 1.8rem; height: 1.8rem; font-size: 1rem; }
+}

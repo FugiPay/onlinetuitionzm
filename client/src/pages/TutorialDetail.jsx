@@ -24,7 +24,7 @@ export default function TutorialDetail() {
   const full = t.enrolledCount >= t.capacity;
 
   async function enroll() {
-    if (!user) return navigate(`/join?role=student&next=/tutorials/${id}`);
+    if (!user) return navigate(`/join?next=/tutorials/${id}`);
     setBusy(true);
     setMsg('');
     try {

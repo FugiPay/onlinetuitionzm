@@ -91,6 +91,10 @@ Providers (`SMS_PROVIDER`):
 - `africastalking`: set `AT_USERNAME`, `AT_API_KEY` and optionally an approved `AT_SENDER_ID`. Use username `sandbox` to test with Africa's Talking's simulator.
 - `log` (default): prints messages to the server log instead of sending.
 
+## Sign-up pages and themes
+
+Each kind of account has its own sign-up page and colour theme, which carries on into its dashboard: `/join/student` (blue), `/join/parent` (purple) and `/join/teacher` (teal). `/join` asks who is signing up, and old links such as `/join?role=teacher` still work. The wording lives in `client/src/themes.js` and the colours in `styles.css` (`.theme-student`, `.theme-parent`, `.theme-teacher`). The admin area keeps the standard green.
+
 ## Passwords
 
 - **Forgot password** (`/forgot-password`): with an email address, the account gets a one-time link (valid 60 minutes). With a phone number, it gets a 6-digit SMS code (valid 15 minutes, 5 tries). The page never reveals whether an account exists. A phone number shared by several accounts (a family phone) gets a message asking to use the email address instead.

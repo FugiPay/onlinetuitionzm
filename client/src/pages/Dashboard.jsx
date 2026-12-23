@@ -10,6 +10,7 @@ import ParentHome from './ParentHome.jsx';
 import ExamHub from './ExamHub.jsx';
 import TeacherReviews from './TeacherReviews.jsx';
 import { tintFor } from '../components/TutorialCard.jsx';
+import { ROLE_THEMES } from '../themes.js';
 
 const TITLES = /^(mr|mrs|ms|miss|dr|prof|sir|madam)\.?$/i;
 const firstName = (name) => name.split(/\s+/).find((w) => !TITLES.test(w)) || name;
@@ -36,12 +37,14 @@ export default function Dashboard() {
   const { user } = useAuth();
   const isTeacher = user.role === 'teacher';
   const isParent = user.role === 'parent';
+  const theme = ROLE_THEMES[user.role] || ROLE_THEMES.student;
   return (
+    <div className={`dash-page theme-${user.role}`}>
     <div className="page container">
-      <div className="dash-head">
+      <div className="dash-head dash-hero">
         <div>
-          <p className="eyebrow">{isTeacher ? 'Teacher space' : isParent ? 'Family space' : 'Student space'}</p>
-          <h1>Hi, {firstName(user.name)} 👋</h1>
+          <p className="eyebrow">{theme.space}</p>
+          <h1><span className="dash-mascot" aria-hidden>{theme.emoji}</span> Hi, {firstName(user.name)}</h1>
         </div>
         {isTeacher && user.teacherStatus === 'active' && <Link className="btn btn-primary" to="/teach/new">+ New tutorial</Link>}
         {!isTeacher && <Link className="btn btn-primary" to="/tutorials">Find a tutorial</Link>}
@@ -67,6 +70,7 @@ export default function Dashboard() {
         {isTeacher && <Route path="payouts" element={<Payouts />} />}
         {isTeacher && <Route path="reviews" element={<TeacherReviews />} />}
       </Routes>
+    </div>
     </div>
   );
 }

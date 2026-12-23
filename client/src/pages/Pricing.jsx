@@ -22,7 +22,7 @@ export default function Pricing() {
           <h3>🍎 Teachers</h3>
           <p className="big">{data ? money(data.teacherOnboardingFee, data.currency) : '…'} <small>one-off</small></p>
           <p className="muted">A small onboarding fee activates your teacher account. Then create as many tutorials as you like and set your own prices. You receive {data ? 100 - data.commissionPercent : 90}% of every student payment, paid straight to your bank or mobile money account.</p>
-          <Link to="/join?role=teacher" className="btn btn-outline">Become a teacher</Link>
+          <Link to="/join/teacher" className="btn btn-outline">Become a teacher</Link>
         </div>
       </div>
       <p className="muted small center">Payments are processed securely by Flutterwave (card, mobile money and bank options).</p>

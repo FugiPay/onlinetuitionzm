@@ -54,11 +54,12 @@ export default function Layout() {
             <h4>Learn</h4>
             <Link to="/tutorials">Browse tutorials</Link>
             <Link to="/learn">Learning Lab games</Link>
-            <Link to="/join?role=student">Enroll as a student</Link>
+            <Link to="/join/student">Join as a student</Link>
+            <Link to="/join/parent">Join as a parent</Link>
           </div>
           <div>
             <h4>Teach</h4>
-            <Link to="/join?role=teacher">Become a teacher</Link>
+            <Link to="/join/teacher">Become a teacher</Link>
             <Link to="/pricing">Fees</Link>
           </div>
           <div>

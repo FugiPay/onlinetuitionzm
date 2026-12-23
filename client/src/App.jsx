@@ -3,7 +3,7 @@ import Layout from './components/Layout.jsx';
 import Home from './pages/Home.jsx';
 import Tutorials from './pages/Tutorials.jsx';
 import TutorialDetail from './pages/TutorialDetail.jsx';
-import Join from './pages/Join.jsx';
+import JoinRole, { JoinChooser } from './pages/Join.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import TutorialEditor from './pages/TutorialEditor.jsx';
@@ -36,7 +36,8 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="tutorials" element={<Tutorials />} />
         <Route path="tutorials/:id" element={<TutorialDetail />} />
-        <Route path="join" element={<Join />} />
+        <Route path="join" element={<JoinChooser />} />
+        <Route path="join/:role" element={<JoinRole />} />
         <Route path="login" element={<Login />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="reset-password" element={<ResetPassword />} />

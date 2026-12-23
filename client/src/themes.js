@@ -1,0 +1,40 @@
+// Each kind of account has its own look, used on its sign-up page and in its dashboard.
+// The colours themselves live in styles.css under .theme-student, .theme-parent and .theme-teacher.
+export const ROLE_THEMES = {
+  student: {
+    emoji: '🎒',
+    label: 'Student',
+    chooser: 'Join live classes, play learning games and collect stars.',
+    eyebrow: 'For students · Grades 1 to 12',
+    headline: 'Learn with real teachers, from anywhere.',
+    lead: 'Small live classes, study videos and quick quizzes that help you get ready for your exams.',
+    perks: [['🧑‍🏫', 'Live classes with friendly teachers'], ['🎮', 'Learning Lab games and stars'], ['📝', 'Exam-Hub tests with instant marks'], ['📅', 'Your own timetable and reminders']],
+    formTitle: 'Create your student account',
+    button: "Let's start learning",
+    space: 'Student space',
+  },
+  parent: {
+    emoji: '👪',
+    label: 'Parent or guardian',
+    chooser: "Follow your children's classes and pay for tutorials.",
+    eyebrow: 'For parents and guardians',
+    headline: "Stay close to your child's learning.",
+    lead: 'See their timetable, tests and attendance, and pay for tutorials by mobile money or card.',
+    perks: [['👀', "Follow each child's classes and results"], ['💳', 'Pay securely by mobile money or card'], ['📲', 'SMS reminders before classes'], ['✅', 'Approved teachers only']],
+    formTitle: 'Create your parent account',
+    button: 'Create my family account',
+    space: 'Family space',
+  },
+  teacher: {
+    emoji: '🍎',
+    label: 'Teacher',
+    chooser: 'Host live tutorials, set your own price and get paid.',
+    eyebrow: 'For teachers',
+    headline: 'Teach more students, on your own schedule.',
+    lead: 'Run live classes in your own online classroom, set your price, and receive payments straight to your bank or mobile money.',
+    perks: [['🏫', 'Your own online classroom'], ['💰', 'Set your price, paid to your account'], ['🗓️', 'Your schedule, your subjects'], ['⭐', 'Build your reputation with reviews']],
+    formTitle: 'Apply to teach',
+    button: 'Create my teacher account',
+    space: 'Teacher space',
+  },
+};

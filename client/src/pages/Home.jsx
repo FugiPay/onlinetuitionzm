@@ -23,9 +23,10 @@ export default function Home() {
               Pick a subject, pay securely and join your class from any device.
             </p>
             <div className="hero-ctas">
-              <Link to="/join?role=student" className="btn btn-primary btn-lg">I want to learn</Link>
-              <Link to="/join?role=teacher" className="btn btn-outline btn-lg">I want to teach</Link>
+              <Link to="/join/student" className="btn btn-primary btn-lg">I want to learn</Link>
+              <Link to="/join/teacher" className="btn btn-outline btn-lg">I want to teach</Link>
             </div>
+            <p className="small hero-parent">Parent or guardian? <Link to="/join/parent">Create a family account →</Link></p>
           </div>
           <div className="hero-art">
             <Link to="/learn/maths" className="bubble b1">➗ Maths</Link>
@@ -95,7 +96,7 @@ export default function Home() {
               {fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} activates your teacher account.
             </p>
           </div>
-          <Link to="/join?role=teacher" className="btn btn-sun btn-lg">Start teaching</Link>
+          <Link to="/join/teacher" className="btn btn-sun btn-lg">Start teaching</Link>
         </div>
       </section>
     </>
