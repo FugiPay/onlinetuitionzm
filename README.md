@@ -4,6 +4,8 @@
 
 Live tutorials for school children, built on the MERN stack (MongoDB, Express, React, Node).
 
+**Going live:** see [DEPLOY.md](DEPLOY.md) (website on Firebase Hosting, API on Railway, database on MongoDB Atlas).
+
 onlinetuitionzm is a service of **FugiPay Technology Limited**. Contact details (email, phone, address) come from `CONTACT_EMAIL`, `CONTACT_PHONE` and `CONTACT_ADDRESS` in `server/.env`, and the footer company name from `COMPANY_NAME` (default FugiPay Technology Limited).
 
 - **Teachers** sign up, pay a one-off onboarding fee, then create tutorials with a subject, grade, price, class size, weekly schedule, live-class link and study videos.
@@ -88,6 +90,10 @@ Each reminder is logged once per person per session (`ReminderLog`, unique index
 Providers (`SMS_PROVIDER`):
 - `africastalking`: set `AT_USERNAME`, `AT_API_KEY` and optionally an approved `AT_SENDER_ID`. Use username `sandbox` to test with Africa's Talking's simulator.
 - `log` (default): prints messages to the server log instead of sending.
+
+## Learning Lab (free, no sign-in)
+
+`/learn` has free games for children, grouped by subject (`/learn/maths`, `/learn/english`, `/learn/science`, `/learn/social-studies`). Each subject page shows its games, the live tutorials whose subject matches, and study tips. The games are Times-table sprint, Fraction pizza, Listen and spell (uses the browser's speech), Word scramble, Sort it out (science sorting) and Know your Zambia. Stars and best scores are kept in the browser (`localStorage` key `otzm_learn`). On the front page the subject bubbles link to their subject page, the chalkboard asks a quick sum, and the study tips flip when tapped. Content lives in `client/src/learn/`.
 
 ## Monthly subscriptions
 

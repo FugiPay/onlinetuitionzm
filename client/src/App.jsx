@@ -1,0 +1,49 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import Layout from './components/Layout.jsx';
+import Home from './pages/Home.jsx';
+import Tutorials from './pages/Tutorials.jsx';
+import TutorialDetail from './pages/TutorialDetail.jsx';
+import Join from './pages/Join.jsx';
+import Login from './pages/Login.jsx';
+import Dashboard from './pages/Dashboard.jsx';
+import TutorialEditor from './pages/TutorialEditor.jsx';
+import PaymentComplete from './pages/PaymentComplete.jsx';
+import Pricing from './pages/Pricing.jsx';
+import Admin from './pages/Admin.jsx';
+import LiveClass from './pages/LiveClass.jsx';
+import TakeTest from './pages/TakeTest.jsx';
+import TestEditor from './pages/TestEditor.jsx';
+import TestResults from './pages/TestResults.jsx';
+import { useAuth } from './auth.jsx';
+
+function Private({ children }) {
+  const { user, ready } = useAuth();
+  if (!ready) return <div className="page container muted">Loading…</div>;
+  return user ? children : <Navigate to="/login" replace />;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="tutorials" element={<Tutorials />} />
+        <Route path="tutorials/:id" element={<TutorialDetail />} />
+        <Route path="join" element={<Join />} />
+        <Route path="login" element={<Login />} />
+        <Route path="pricing" element={<Pricing />} />
+        <Route path="dashboard/*" element={<Private><Dashboard /></Private>} />
+        <Route path="tests/new" element={<Private><TestEditor /></Private>} />
+        <Route path="tests/:id/edit" element={<Private><TestEditor /></Private>} />
+        <Route path="tests/:id/results" element={<Private><TestResults /></Private>} />
+        <Route path="tests/:id" element={<Private><TakeTest /></Private>} />
+        <Route path="live/:id" element={<Private><LiveClass /></Private>} />
+        <Route path="admin/*" element={<Private><Admin /></Private>} />
+        <Route path="teach/new" element={<Private><TutorialEditor /></Private>} />
+        <Route path="teach/:id" element={<Private><TutorialEditor /></Private>} />
+        <Route path="payment/complete" element={<Private><PaymentComplete /></Private>} />
+        <Route path="*" element={<div className="page container"><h1>Page not found</h1></div>} />
+      </Route>
+    </Routes>
+  );
+}

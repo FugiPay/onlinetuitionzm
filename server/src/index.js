@@ -1,0 +1,94 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import mongoose from 'mongoose';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { config } from './config.js';
+import authRoutes from './routes/auth.js';
+import tutorialRoutes from './routes/tutorials.js';
+import meRoutes from './routes/me.js';
+import paymentRoutes from './routes/payments.js';
+import metaRoutes from './routes/meta.js';
+import payoutRoutes from './routes/payouts.js';
+import adminRoutes from './routes/admin.js';
+import liveRoutes from './routes/live.js';
+import familyRoutes from './routes/family.js';
+import testRoutes from './routes/tests.js';
+import reviewRoutes from './routes/reviews.js';
+import { startReminderLoop } from './services/reminders.js';
+import { migrateBilling } from './migrations.js';
+
+const app = express();
+app.set('trust proxy', 1);
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+        frameSrc: ["'self'", 'https://*.daily.co'],
+        connectSrc: ["'self'", 'https://*.daily.co', 'wss://*.daily.co'],
+        mediaSrc: ["'self'", 'blob:', 'https:'],
+      },
+    },
+  })
+);
+app.use(cors({ origin: [config.clientUrl, ...config.corsOrigins] }));
+app.use(express.json({ limit: '1mb' }));
+
+app.get('/api/health', (_req, res) => res.json({ ok: mongoose.connection.readyState === 1, db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected', paymentsMock: config.paymentsMock }));
+app.use('/api/auth', authRoutes);
+app.use('/api/tutorials', tutorialRoutes);
+app.use('/api/me', meRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/payouts', payoutRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/live', liveRoutes);
+app.use('/api/family', familyRoutes);
+app.use('/api/tests', testRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api', metaRoutes);
+
+// In production, serve the built React app from ../client/dist
+const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+}
+
+app.use((_req, res) => res.status(404).json({ message: 'Not found' }));
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  let status = err.status || 500;
+  let message = err.message;
+  if (err.name === 'ValidationError' || err.name === 'CastError') status = 400;
+  if (err.name === 'ValidationError') message = Object.values(err.errors).map((e) => e.message).join('. ');
+  if (err.code === 11000) { status = 409; message = 'Already exists'; }
+  if (status >= 500) { console.error(err); if (!err.status) message = 'Something went wrong'; }
+  res.status(status).json({ message });
+});
+
+try {
+  await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 8000 });
+} catch (err) {
+  console.error(`\nCould not connect to MongoDB at ${config.mongoUri.replace(/\/\/[^@]*@/, '//***@')}\n` +
+    `  ${err.message}\n` +
+    '  Is MongoDB running? Start it locally (e.g. "brew services start mongodb-community") or put a MongoDB Atlas connection string in MONGO_URI.\n');
+  process.exit(1);
+}
+await migrateBilling();
+if (process.env.DISABLE_REMINDERS !== 'true') startReminderLoop();
+const server = app.listen(config.port, () => {
+  console.log('MongoDB connected');
+  console.log(`onlinetuitionzm API on :${config.port}${config.paymentsMock ? ' (MOCK PAYMENTS)' : ''}`);
+});
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\nPort ${config.port} is already in use by another program. Set a different PORT in server/.env (and restart "npm run dev").` +
+      (config.port === 5000 ? '\nOn macOS, port 5000 is used by AirPlay Receiver.' : '') + '\n');
+    process.exit(1);
+  }
+  throw err;
+});

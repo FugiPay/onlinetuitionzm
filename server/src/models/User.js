@@ -1,0 +1,63 @@
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+
+const userSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    phone: { type: String, trim: true },
+    password: { type: String, required: true, minlength: 6, select: false },
+    role: { type: String, enum: ['student', 'teacher', 'parent', 'admin'], required: true },
+    // Parents: the student accounts they follow and pay for
+    children: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    // Students: short code a parent enters to link to this child
+    parentLinkCode: { type: String, index: { unique: true, sparse: true }, select: false },
+    // Students
+    gradeLevel: { type: String, trim: true },
+    guardianName: { type: String, trim: true },
+    guardianPhone: { type: String, trim: true },
+    // Teachers
+    subjects: [{ type: String, trim: true }],
+    bio: { type: String, trim: true, maxlength: 1000 },
+    teacherStatus: { type: String, enum: ['pending_payment', 'pending_approval', 'active', 'rejected', 'suspended'] },
+    ratingAvg: Number, // teachers: average across all their tutorials
+    ratingCount: Number,
+    teacherReviewNote: { type: String, trim: true }, // reason shown to the teacher if rejected or suspended
+    disabled: { type: Boolean, default: false },
+    smsReminders: { type: Boolean, default: true }, // admin can block any account from signing in
+    // Where this teacher's share of student payments settles (a Flutterwave subaccount)
+    payout: {
+      method: { type: String, enum: ['bank', 'mobile_money'], default: 'bank' },
+      country: String,
+      bankCode: String,
+      bankName: String,
+      accountNumber: { type: String, select: false },
+      accountLast4: String,
+      accountName: String,
+      subaccountId: String, // RS_xxx, used to split payments
+      flwSubaccountNumericId: Number, // used to update the subaccount
+      updatedAt: Date,
+    },
+  },
+  { timestamps: true }
+);
+
+userSchema.pre('save', async function hashPassword() {
+  if (!this.isModified('password')) return;
+  this.password = await bcrypt.hash(this.password, 10);
+});
+
+userSchema.methods.checkPassword = function checkPassword(plain) {
+  return bcrypt.compare(plain, this.password);
+};
+
+userSchema.methods.hasPayout = function hasPayout() {
+  return Boolean(this.payout?.subaccountId);
+};
+
+userSchema.methods.toPublic = function toPublic() {
+  const { password, __v, ...rest } = this.toObject();
+  return rest;
+};
+
+export default mongoose.model('User', userSchema);
