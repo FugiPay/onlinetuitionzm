@@ -59,9 +59,9 @@ function ChildOverview({ id }) {
     <div className="child-overview">
       <div className="section-head">
         <h2 className="mt0">{child.name.split(' ')[0]}'s classes</h2>
-        <Link to="/tutorials">Find a tutorial for {child.name.split(' ')[0]} →</Link>
+        <Link to="/tuitions">Find tuition for {child.name.split(' ')[0]} →</Link>
       </div>
-      {!classes.length && <p className="empty">Not enrolled in any tutorials yet.</p>}
+      {!classes.length && <p className="empty">Not enrolled in any tuitions yet.</p>}
       <div className="grid-cards">
         {classes.map((c) => (
           <div key={c._id} className="tcard static">
@@ -81,7 +81,7 @@ function ChildOverview({ id }) {
       <h3 className="spaced">Test and exam marks</h3>
       {marks.length ? (
         <table className="table">
-          <thead><tr><th>Date</th><th>Test</th><th>Tutorial</th><th>Mark</th></tr></thead>
+          <thead><tr><th>Date</th><th>Test</th><th>Tuition</th><th>Mark</th></tr></thead>
           <tbody>
             {marks.map((m) => (
               <tr key={m._id}>
@@ -97,7 +97,7 @@ function ChildOverview({ id }) {
       <h3 className="spaced">Payments</h3>
       {payments.length ? (
         <table className="table">
-          <thead><tr><th>Date</th><th>Tutorial</th><th>Amount</th><th>Paid by</th><th>Status</th></tr></thead>
+          <thead><tr><th>Date</th><th>Tuition</th><th>Amount</th><th>Paid by</th><th>Status</th></tr></thead>
           <tbody>
             {payments.map((p) => (
               <tr key={p._id}>

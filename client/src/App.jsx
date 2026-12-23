@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import Home from './pages/Home.jsx';
 import Tutorials from './pages/Tutorials.jsx';
@@ -29,13 +29,23 @@ function Private({ children }) {
   return user ? children : <Navigate to="/login" replace />;
 }
 
+// Sends /tutorials and /tutorials/:id (already shared publicly) to the /tuitions address, keeping any ?query.
+function OldTuitionLink() {
+  const { id } = useParams();
+  const { search } = useLocation();
+  return <Navigate replace to={`/tuitions${id ? `/${id}` : ''}${search}`} />;
+}
+
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        <Route path="tutorials" element={<Tutorials />} />
-        <Route path="tutorials/:id" element={<TutorialDetail />} />
+        <Route path="tuitions" element={<Tutorials />} />
+        <Route path="tuitions/:id" element={<TutorialDetail />} />
+        {/* Old addresses from before tutorials were called tuitions */}
+        <Route path="tutorials" element={<OldTuitionLink />} />
+        <Route path="tutorials/:id" element={<OldTuitionLink />} />
         <Route path="join" element={<JoinChooser />} />
         <Route path="join/:role" element={<JoinRole />} />
         <Route path="login" element={<Login />} />

@@ -17,7 +17,7 @@ const TEACHER_FIELDS = 'name subjects bio ratingAvg ratingCount';
 // A paid tutorial can only be visible once the teacher has a payout account to settle to.
 function assertCanPublish(tutorial, teacher) {
   if (tutorial.published && tutorial.price > 0 && !teacher.hasPayout()) {
-    throw new HttpError(400, 'Add your payout account before publishing a paid tutorial');
+    throw new HttpError(400, 'Add your payout account before publishing a paid tuition');
   }
 }
 
@@ -66,7 +66,7 @@ router.get('/mine', requireAuth, requireRole('teacher'), async (req, res) => {
 router.get('/:id', optionalAuth, async (req, res) => {
   const t = await Tutorial.findById(req.params.id).populate('teacher', TEACHER_FIELDS);
   if (!t || (!t.published && String(t.teacher._id) !== String(req.user?._id))) {
-    throw new HttpError(404, 'Tutorial not found');
+    throw new HttpError(404, 'Tuition not found');
   }
   res.json({ tutorial: await present(t, req.user) });
 });
@@ -84,7 +84,7 @@ router.post('/', requireAuth, requireActiveTeacher, async (req, res) => {
 
 router.patch('/:id', requireAuth, requireActiveTeacher, async (req, res) => {
   const t = await Tutorial.findOne({ _id: req.params.id, teacher: req.user._id });
-  if (!t) throw new HttpError(404, 'Tutorial not found');
+  if (!t) throw new HttpError(404, 'Tuition not found');
   Object.assign(t, pick(req.body, EDITABLE));
   assertCanPublish(t, req.user);
   await t.save();
@@ -94,7 +94,7 @@ router.patch('/:id', requireAuth, requireActiveTeacher, async (req, res) => {
 // Students enrolled in one of my tutorials
 router.get('/:id/students', requireAuth, requireRole('teacher'), async (req, res) => {
   const t = await Tutorial.findOne({ _id: req.params.id, teacher: req.user._id });
-  if (!t) throw new HttpError(404, 'Tutorial not found');
+  if (!t) throw new HttpError(404, 'Tuition not found');
   const list = await Enrollment.find({ tutorial: t._id, status: 'active' })
     .populate('student', 'name email phone gradeLevel guardianName guardianPhone');
   res.json({ students: list.map((e) => ({ ...e.student.toObject(), enrolledAt: e.activatedAt })) });
@@ -109,7 +109,7 @@ router.post('/:id/enroll', requireAuth, requireRole('student', 'parent'), async 
     if (!req.user.children.some((c) => String(c) === studentId)) throw new HttpError(403, 'Choose one of your linked children');
   }
   const t = await Tutorial.findOne({ _id: req.params.id, published: true }).populate('teacher', 'name payout');
-  if (!t) throw new HttpError(404, 'Tutorial not found');
+  if (!t) throw new HttpError(404, 'Tuition not found');
 
   if (t.billing === 'term' && t.endDate && endOfDay(t.endDate) < new Date()) throw new HttpError(409, 'This course has ended');
   let enr = await Enrollment.findOne({ student: studentId, tutorial: t._id });
@@ -119,7 +119,7 @@ router.post('/:id/enroll', requireAuth, requireRole('student', 'parent'), async 
       ? `Already paid until ${enr.paidUntil.toDateString()}. You can renew in the last week.`
       : req.user.role === 'parent' ? 'Your child is already enrolled' : 'You are already enrolled');
   }
-  if (!renewing && t.enrolledCount >= t.capacity) throw new HttpError(409, 'This tutorial is full');
+  if (!renewing && t.enrolledCount >= t.capacity) throw new HttpError(409, 'This tuition is full');
   if (!enr) enr = await Enrollment.create({ student: studentId, tutorial: t._id });
 
   if (t.price === 0) {
@@ -131,7 +131,7 @@ router.post('/:id/enroll', requireAuth, requireRole('student', 'parent'), async 
     return res.json({ enrolled: true });
   }
 
-  requireVerifiedEmail(req.user); // paid tutorials only: free tasters stay open
+  requireVerifiedEmail(req.user); // paid tuitions only: free tasters stay open
   const subaccountId = t.teacher.payout?.subaccountId;
   if (!subaccountId) throw new HttpError(409, "This teacher can't accept payments yet. Please try again later.");
   const commissionPercent = config.commissionPercent;

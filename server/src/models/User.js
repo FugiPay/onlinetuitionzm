@@ -20,7 +20,7 @@ const userSchema = new mongoose.Schema(
     subjects: [{ type: String, trim: true }],
     bio: { type: String, trim: true, maxlength: 1000 },
     teacherStatus: { type: String, enum: ['pending_payment', 'pending_approval', 'active', 'rejected', 'suspended'] },
-    ratingAvg: Number, // teachers: average across all their tutorials
+    ratingAvg: Number, // teachers: average across all their tuitions
     ratingCount: Number,
     teacherReviewNote: { type: String, trim: true }, // reason shown to the teacher if rejected or suspended
     disabled: { type: Boolean, default: false },

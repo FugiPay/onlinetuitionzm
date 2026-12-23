@@ -121,7 +121,7 @@ router.get('/tutorials', async (req, res) => {
 
 router.patch('/tutorials/:id', async (req, res) => {
   const t = await Tutorial.findById(req.params.id);
-  if (!t) throw new HttpError(404, 'Tutorial not found');
+  if (!t) throw new HttpError(404, 'Tuition not found');
   if (typeof req.body.published === 'boolean') t.published = req.body.published;
   await t.save();
   res.json({ tutorial: t });

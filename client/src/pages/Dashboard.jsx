@@ -25,7 +25,7 @@ function EmailCheckBanner() {
   }
   return (
     <div className="notice">
-      <span>📧 Please confirm your email address. We sent a link to <b>{user.email}</b>. You'll need it before paying for a tutorial{user.role === 'teacher' ? ' or the onboarding fee' : ''}.</span>
+      <span>📧 Please confirm your email address. We sent a link to <b>{user.email}</b>. You'll need it before paying for tuition{user.role === 'teacher' ? ' or the onboarding fee' : ''}.</span>
       {state === 'sent' ? <span className="ok">Sent! Check your inbox and spam folder.</span>
         : <button className="btn btn-sun btn-sm" disabled={state === 'sending'} onClick={resend}>{state === 'sending' ? 'Sending…' : 'Send it again'}</button>}
       {state && !['sent', 'sending'].includes(state) && <span className="alert">{state}</span>}
@@ -46,12 +46,12 @@ export default function Dashboard() {
           <p className="eyebrow">{theme.space}</p>
           <h1><span className="dash-mascot" aria-hidden>{theme.emoji}</span> Hi, {firstName(user.name)}</h1>
         </div>
-        {isTeacher && user.teacherStatus === 'active' && <Link className="btn btn-primary" to="/teach/new">+ New tutorial</Link>}
-        {!isTeacher && <Link className="btn btn-primary" to="/tutorials">Find a tutorial</Link>}
+        {isTeacher && user.teacherStatus === 'active' && <Link className="btn btn-primary" to="/teach/new">+ New tuition</Link>}
+        {!isTeacher && <Link className="btn btn-primary" to="/tuitions">Find tuition</Link>}
       </div>
       <EmailCheckBanner />
       <nav className="tabs">
-        <NavLink end to="/dashboard">{isTeacher ? 'My tutorials' : isParent ? 'My children' : 'My classes'}</NavLink>
+        <NavLink end to="/dashboard">{isTeacher ? 'My tuitions' : isParent ? 'My children' : 'My classes'}</NavLink>
         <NavLink to="/dashboard/timetable">Timetable</NavLink>
         <NavLink to="/dashboard/tests">Exam-Hub</NavLink>
         <NavLink to="/dashboard/videos">Study videos</NavLink>
@@ -89,18 +89,18 @@ function StudentHome() {
           <span>
             {e.status === 'expired' ? <>Your monthly access to <b>{e.tutorial.title}</b> has ended.</> : <><b>{e.tutorial.title}</b> is paid until {new Date(e.paidUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.</>}
           </span>
-          <Link className="btn btn-sun btn-sm" to={`/tutorials/${e.tutorial._id}`}>{e.status === 'expired' ? 'Subscribe again' : 'Renew'}</Link>
+          <Link className="btn btn-sun btn-sm" to={`/tuitions/${e.tutorial._id}`}>{e.status === 'expired' ? 'Subscribe again' : 'Renew'}</Link>
         </div>
       ))}
       {!active.length && (
-        <div className="empty">You haven't joined a tutorial yet. <Link to="/tutorials">Browse tutorials →</Link></div>
+        <div className="empty">You haven't joined a tuition yet. <Link to="/tuitions">Browse tuitions →</Link></div>
       )}
       <div className="list">
         {active.map(({ _id, tutorial: t }) => (
           <div key={_id} className="list-row">
             <span className={`dot ${tintFor(t.subject)}`} />
             <div className="grow">
-              <Link to={`/tutorials/${t._id}`}><b>{t.title}</b></Link>
+              <Link to={`/tuitions/${t._id}`}><b>{t.title}</b></Link>
               <div className="muted small">{t.subject} · with {t.teacher?.name}</div>
             </div>
             <Link className="btn btn-primary btn-sm" to={`/live/${t._id}`}>Classroom</Link>
@@ -114,7 +114,7 @@ function StudentHome() {
             {pending.map(({ _id, tutorial: t }) => (
               <div key={_id} className="list-row">
                 <div className="grow"><b>{t.title}</b><div className="muted small">{priceLabel(t)}</div></div>
-                <Link className="btn btn-outline btn-sm" to={`/tutorials/${t._id}`}>Complete payment</Link>
+                <Link className="btn btn-outline btn-sm" to={`/tuitions/${t._id}`}>Complete payment</Link>
               </div>
             ))}
           </div>
@@ -149,7 +149,7 @@ function TeacherHome() {
       <div className="activate card">
         <div className="big-emoji">⏳</div>
         <h2>Thanks! Your application is being reviewed</h2>
-        <p>Your onboarding fee is paid. The onlinetuitionzm team checks every new teacher, and you'll be able to create tutorials as soon as you're approved.</p>
+        <p>Your onboarding fee is paid. The onlinetuitionzm team checks every new teacher, and you'll be able to create tuitions as soon as you're approved.</p>
         <p className="muted small">Meanwhile, add your payout account so you're ready to get paid.</p>
         <Link className="btn btn-outline" to="/dashboard/payouts">Set up payouts</Link>
       </div>
@@ -168,7 +168,7 @@ function TeacherHome() {
     return (
       <div className="activate card">
         <h2>Activate your teacher account</h2>
-        <p>Pay the one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} to start creating tutorials and accepting students.</p>
+        <p>Pay the one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} to start creating tuitions and accepting students.</p>
         <button className="btn btn-sun btn-lg" disabled={busy} onClick={payFee}>{busy ? 'Opening checkout…' : 'Pay onboarding fee'}</button>
         {err && <p className="alert">{err}</p>}
       </div>
@@ -177,11 +177,11 @@ function TeacherHome() {
   if (!data) return <p className="muted">Loading…</p>;
   const payoutBanner = !user.payout?.subaccountId && (
     <div className="notice">
-      <b>Add your mobile money or bank account</b> so students can pay for your tutorials and your earnings reach you.
+      <b>Add your mobile money or bank account</b> so students can pay for your tuitions and your earnings reach you.
       <Link className="btn btn-sun btn-sm" to="/dashboard/payouts">Add payout account</Link>
     </div>
   );
-  if (!data.tutorials.length) return <>{payoutBanner}<div className="empty">No tutorials yet. <Link to="/teach/new">Create your first one →</Link></div></>;
+  if (!data.tutorials.length) return <>{payoutBanner}<div className="empty">No tuitions yet. <Link to="/teach/new">Create your first one →</Link></div></>;
   return (
     <>
     {payoutBanner}
@@ -191,7 +191,7 @@ function TeacherHome() {
           <div className="list-row">
             <span className={`dot ${tintFor(t.subject)}`} />
             <div className="grow">
-              <Link to={`/tutorials/${t._id}`}><b>{t.title}</b></Link>
+              <Link to={`/tuitions/${t._id}`}><b>{t.title}</b></Link>
               <div className="muted small">
                 {t.subject} · {t.gradeLevel} · {priceLabel(t)} · {t.enrolledCount}/{t.capacity} students
                 {!t.published && ' · Hidden'}
@@ -238,7 +238,7 @@ function Timetable() {
 function Videos() {
   const { data } = useApi('/me/videos');
   if (!data) return <p className="muted">Loading…</p>;
-  if (!data.groups.length) return <p className="empty">No study videos yet. Teachers add videos to their tutorials.</p>;
+  if (!data.groups.length) return <p className="empty">No study videos yet. Teachers add videos to their tuitions.</p>;
   return data.groups.map((g) => (
     <section key={g.tutorialId} className="video-group">
       <h3>{g.title} <span className="muted small">· {g.subject}</span></h3>

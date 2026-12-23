@@ -50,7 +50,7 @@ export default function Payouts() {
           {payout && !editing && <button className="btn btn-outline btn-sm" onClick={() => setEditing(true)}>Change</button>}
         </div>
         <p className="muted">
-          When a student pays for one of your tutorials, Flutterwave settles <b>{100 - pct}%</b> straight to your mobile money wallet or bank account
+          When a student pays for one of your tuitions, Flutterwave settles <b>{100 - pct}%</b> straight to your mobile money wallet or bank account
           on the regular settlement cycle. onlinetuitionzm keeps {pct}%. Flutterwave's own processing fees also apply.
         </p>
         {payout && !editing && (
@@ -108,7 +108,7 @@ export default function Payouts() {
             </div>
             {earnings.data.payments.length ? (
               <table className="table">
-                <thead><tr><th>Date</th><th>Student</th><th>Tutorial</th><th>Paid</th><th>Your share</th></tr></thead>
+                <thead><tr><th>Date</th><th>Student</th><th>Tuition</th><th>Paid</th><th>Your share</th></tr></thead>
                 <tbody>
                   {earnings.data.payments.map((p) => (
                     <tr key={p._id}>

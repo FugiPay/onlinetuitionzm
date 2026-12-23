@@ -16,10 +16,10 @@ export default function Home() {
       <section className="hero">
         <div className="container hero-grid">
           <div>
-            <p className="eyebrow">Live tutorials · Grades 1 to 12</p>
+            <p className="eyebrow">Live tuition · Grades 1 to 12</p>
             <h1>Small classes. <span className="hl">Real teachers.</span> Big progress.</h1>
             <p className="lead">
-              onlinetuitionzm connects school children with great teachers for live, after-school tutorials.
+              onlinetuitionzm connects school children with great teachers for live, after-school tuition.
               Pick a subject, pay securely and join your class from any device.
             </p>
             <div className="hero-ctas">
@@ -41,7 +41,7 @@ export default function Home() {
         <div className="steps">
           {[
             ['1', 'Create your account', 'Students and teachers sign themselves up in under a minute.'],
-            ['2', 'Choose a tutorial', 'Filter by subject and grade, then see the weekly schedule.'],
+            ['2', 'Choose a tuition', 'Filter by subject and grade, then see the weekly schedule.'],
             ['3', 'Pay and join', 'Pay with Flutterwave (card or mobile money) and your class link unlocks.'],
           ].map(([n, h, p]) => (
             <div key={n} className="step">
@@ -81,7 +81,7 @@ export default function Home() {
         <section className="container section">
           <div className="section-head">
             <h2>Starting soon</h2>
-            <Link to="/tutorials">See all tutorials →</Link>
+            <Link to="/tuitions">See all tuitions →</Link>
           </div>
           <div className="grid-cards">{featured.map((t) => <TutorialCard key={t._id} t={t} />)}</div>
         </section>

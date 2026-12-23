@@ -20,7 +20,7 @@ async function myTeachingTest(req) {
 
 async function assertEnrolled(studentId, tutorialId) {
   if (!(await Enrollment.exists({ student: studentId, tutorial: tutorialId, status: 'active' }))) {
-    throw new HttpError(403, 'Enroll in this tutorial to take its tests');
+    throw new HttpError(403, 'Enroll in this tuition to take its tests');
   }
 }
 
@@ -61,7 +61,7 @@ function grade(test, answers) {
 // ---------- Teachers ----------
 router.post('/', requireRole('teacher'), async (req, res) => {
   const tutorial = await Tutorial.findOne({ _id: req.body.tutorial, teacher: req.user._id });
-  if (!tutorial) throw new HttpError(404, 'Tutorial not found');
+  if (!tutorial) throw new HttpError(404, 'Tuition not found');
   const test = await Test.create({ ...pick(req.body, EDITABLE), tutorial: tutorial._id, teacher: req.user._id });
   res.status(201).json({ test });
 });

@@ -26,7 +26,7 @@ export default function TutorialDetail() {
   const full = t.enrolledCount >= t.capacity;
 
   async function enroll() {
-    if (!user) return navigate(`/join?next=/tutorials/${id}`);
+    if (!user) return navigate(`/join?next=/tuitions/${id}`);
     setBusy(true);
     setMsg('');
     try {
@@ -51,7 +51,7 @@ export default function TutorialDetail() {
 
       <div className="detail-grid">
         <div>
-          <h2>About this tutorial</h2>
+          <h2>About this tuition</h2>
           <p className="prewrap">{t.description || 'The teacher has not added a description yet.'}</p>
           {t.teacher?.bio && (<><h3>About the teacher</h3><p className="muted">{t.teacher.bio}</p></>)}
 
@@ -89,7 +89,7 @@ export default function TutorialDetail() {
           {t.access === 'teacher' && (
             <>
               <Link className="btn btn-primary block" to={`/live/${t._id}`}>Open classroom</Link>
-              <Link className="btn btn-outline block" to={`/teach/${t._id}`}>Edit tutorial</Link>
+              <Link className="btn btn-outline block" to={`/teach/${t._id}`}>Edit tuition</Link>
             </>
           )}
           {t.access === 'enrolled' && (

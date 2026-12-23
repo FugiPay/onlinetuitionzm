@@ -29,7 +29,7 @@ export function Privacy() {
         <li><b>Account details:</b> name, email address, phone number and password (stored scrambled, never in plain text).</li>
         <li><b>Students:</b> school grade, and a parent or guardian's name and phone number.</li>
         <li><b>Teachers:</b> subjects, a short bio, and payout details (bank or mobile money account) so you can be paid. We show only the last 4 digits of your account number on the site.</li>
-        <li><b>Learning activity:</b> the tutorials you join, class attendance, test answers and marks, and reviews you write.</li>
+        <li><b>Learning activity:</b> the tuitions you join, class attendance, test answers and marks, and reviews you write.</li>
         <li><b>Payments:</b> what was paid, when, and its status. Card and mobile money details are entered on Flutterwave's pages, not ours, and we do not see or store card numbers.</li>
         <li><b>Live classes:</b> classes take place by video. Teachers may record a class; recordings are available to the teacher and enrolled students.</li>
         <li><b>Technical information:</b> basic information your browser sends, such as your IP address, used to keep the service secure. Learning Lab stars are kept only on your own device.</li>
@@ -37,7 +37,7 @@ export function Privacy() {
 
       <h2>Why we use it</h2>
       <ul>
-        <li>To run your account and the tutorials you join, including class reminders by SMS when that service is switched on.</li>
+        <li>To run your account and the tuitions you join, including class reminders by SMS when that service is switched on.</li>
         <li>To take payments, pay teachers their share, and handle refunds.</li>
         <li>To check that email addresses and phone numbers belong to the people using them, and to help you reset a forgotten password.</li>
         <li>To keep children safe and the service secure, for example by approving teachers before they can teach.</li>
@@ -46,12 +46,12 @@ export function Privacy() {
       <p>We do not sell personal information, and we do not show advertising.</p>
 
       <h2>Children</h2>
-      <p>Students under 18 may only use onlinetuitionzm with the agreement of a parent or guardian, which we ask for when a student signs up. A parent can link to their child's account with the child's family code to follow their classes and pay for tutorials. If you are a parent and believe your child has an account without your agreement, contact us and we will help.</p>
+      <p>Students under 18 may only use onlinetuitionzm with the agreement of a parent or guardian, which we ask for when a student signs up. A parent can link to their child's account with the child's family code to follow their classes and pay for tuitions. If you are a parent and believe your child has an account without your agreement, contact us and we will help.</p>
 
       <h2>Who we share it with</h2>
       <p>Only with the people and services needed to run onlinetuitionzm:</p>
       <ul>
-        <li><b>Teachers</b> see the names and grades of students in their tutorials, and guardian contact details for their classes.</li>
+        <li><b>Teachers</b> see the names and grades of students in their tuitions, and guardian contact details for their classes.</li>
         <li><b>Linked parents</b> see their child's classes, tests and payments.</li>
         <li><b>Service providers</b> that work for us: Flutterwave (payments and payouts), Daily (live video and recordings, when used), Africa's Talking (SMS), Resend (email), Google Firebase (website hosting), Render (our server) and MongoDB Atlas (our database). Some of these store information on servers outside Zambia.</li>
         <li><b>Authorities</b>, when the law requires it.</li>
@@ -88,19 +88,19 @@ export function Terms() {
         <li>We may suspend or close an account that breaks these terms or puts others at risk.</li>
       </ul>
 
-      <h2>2. Tutorials and payments</h2>
+      <h2>2. Tuitions and payments</h2>
       <ul>
-        <li>Each tutorial shows its price and how it is billed: <b>per month</b>, or <b>once for a fixed-term course</b> with set start and end dates.</li>
+        <li>Each tuition shows its price and how it is billed: <b>per month</b>, or <b>once for a fixed-term course</b> with set start and end dates.</li>
         <li>Payments are made through Flutterwave, by card or mobile money. A monthly place lasts until the date shown on your account; renew it to keep your seat.</li>
-        <li>If a teacher cancels a tutorial, or we cannot provide a tutorial you paid for, contact us and we will arrange a refund. Other refund requests are considered case by case.</li>
-        <li>Free tutorials and the Learning Lab games are free to use.</li>
+        <li>If a teacher cancels a tuition, or we cannot provide a tuition you paid for, contact us and we will arrange a refund. Other refund requests are considered case by case.</li>
+        <li>Free tuitions and the Learning Lab games are free to use.</li>
       </ul>
 
       <h2>3. Teachers</h2>
       <ul>
-        <li>Teachers pay a one-off onboarding fee (shown on the <Link to="/pricing">Fees</Link> page), and an admin must approve them before they can host tutorials.</li>
+        <li>Teachers pay a one-off onboarding fee (shown on the <Link to="/pricing">Fees</Link> page), and an admin must approve them before they can host tuitions.</li>
         <li>onlinetuitionzm keeps a commission on each student payment (shown on the Fees page). The rest is settled to the teacher's payout account by Flutterwave, less Flutterwave's own fees.</li>
-        <li>Teachers are responsible for the accuracy and quality of their tutorials, for turning up to scheduled classes, and for the materials they share.</li>
+        <li>Teachers are responsible for the accuracy and quality of their tuitions, for turning up to scheduled classes, and for the materials they share.</li>
       </ul>
 
       <h2>4. Live classes and safety</h2>
@@ -112,7 +112,7 @@ export function Terms() {
       </ul>
 
       <h2>5. Content</h2>
-      <p>Teachers keep ownership of their tutorials and materials, and allow us to show them to enrolled students. Students and parents may use them for their own learning only.</p>
+      <p>Teachers keep ownership of their tuitions and materials, and allow us to show them to enrolled students. Students and parents may use them for their own learning only.</p>
 
       <h2>6. The service</h2>
       <p>We work hard to keep onlinetuitionzm running, but it may sometimes be unavailable, for example during maintenance or when an internet or payment provider has problems. We are not responsible for losses we could not reasonably have prevented. Nothing in these terms takes away rights you have by law.</p>

@@ -29,7 +29,7 @@ function TeacherHub({ tests, filter }) {
         {filter}
         {mine.length > 0 && <Link className="btn btn-primary btn-sm" to="/tests/new">+ New test</Link>}
       </div>
-      {!tests.length && <p className="empty">No tests yet. Create a quiz or an exam for one of your tutorials.</p>}
+      {!tests.length && <p className="empty">No tests yet. Create a quiz or an exam for one of your tuitions.</p>}
       <div className="list">
         {tests.map((t) => (
           <div key={t._id} className="list-row">

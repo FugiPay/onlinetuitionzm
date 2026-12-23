@@ -36,7 +36,7 @@ export default function PaymentComplete() {
           {state.purpose === 'teacher_onboarding' ? (
             <>
               {user?.teacherStatus === 'active' ? (
-                <p>Your teacher account is active. Set up where you'd like to be paid, then create your first tutorial.</p>
+                <p>Your teacher account is active. Set up where you'd like to be paid, then create your first tuition.</p>
               ) : (
                 <p>Thanks! We'll review your teacher profile shortly. Meanwhile, set up where you'd like to be paid.</p>
               )}
@@ -45,7 +45,7 @@ export default function PaymentComplete() {
           ) : (
             <>
               <p>You're enrolled. Your class link and study videos are now unlocked.</p>
-              <Link className="btn btn-primary" to={`/tutorials/${state.tutorialId}`}>Go to my tutorial</Link>
+              <Link className="btn btn-primary" to={`/tuitions/${state.tutorialId}`}>Go to my tuition</Link>
             </>
           )}
         </div>

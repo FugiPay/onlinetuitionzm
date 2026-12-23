@@ -15,7 +15,7 @@ export default function Admin() {
         <NavLink end to="/admin">Overview</NavLink>
         <NavLink to="/admin/teachers">Teachers</NavLink>
         <NavLink to="/admin/users">Users</NavLink>
-        <NavLink to="/admin/tutorials">Tutorials</NavLink>
+        <NavLink to="/admin/tuitions">Tuitions</NavLink>
         <NavLink to="/admin/payments">Payments &amp; refunds</NavLink>
         <NavLink to="/admin/reviews">Reviews</NavLink>
       </nav>
@@ -23,7 +23,8 @@ export default function Admin() {
         <Route index element={<Overview />} />
         <Route path="teachers" element={<Teachers />} />
         <Route path="users" element={<Users />} />
-        <Route path="tutorials" element={<AdminTutorials />} />
+        <Route path="tuitions" element={<AdminTutorials />} />
+        <Route path="tutorials" element={<Navigate replace to="/admin/tuitions" />} />
         <Route path="payments" element={<Payments />} />
         <Route path="reviews" element={<AdminReviews />} />
       </Routes>
@@ -54,7 +55,7 @@ function Overview() {
       <div className="stats stats-4">
         <div className="stat"><span>Students</span><b>{data.users.student || 0}</b></div>
         <div className="stat"><span>Teachers</span><b>{data.users.teacher || 0}</b></div>
-        <div className="stat"><span>Live tutorials</span><b>{data.publishedTutorials}</b></div>
+        <div className="stat"><span>Live tuitions</span><b>{data.publishedTutorials}</b></div>
         <div className="stat"><span>Active enrollments</span><b>{data.activeEnrollments}</b></div>
       </div>
       <p className="muted small">Student payments total {fmt(data.enrollmentRevenue.gross, c)} across {data.enrollmentRevenue.count} enrollments. Flutterwave's processing fees are not included.</p>
@@ -197,11 +198,11 @@ function AdminTutorials() {
   }
   return (
     <table className="table">
-      <thead><tr><th>Tutorial</th><th>Teacher</th><th>Price</th><th>Students</th><th>Status</th><th /></tr></thead>
+      <thead><tr><th>Tuition</th><th>Teacher</th><th>Price</th><th>Students</th><th>Status</th><th /></tr></thead>
       <tbody>
         {data?.tutorials.map((t) => (
           <tr key={t._id}>
-            <td><Link to={`/tutorials/${t._id}`}>{t.title}</Link><div className="muted small">{t.subject} · {t.gradeLevel}</div></td>
+            <td><Link to={`/tuitions/${t._id}`}>{t.title}</Link><div className="muted small">{t.subject} · {t.gradeLevel}</div></td>
             <td>{t.teacher?.name}</td>
             <td>{priceLabel(t)}</td>
             <td>{t.enrolledCount}/{t.capacity}</td>
@@ -285,7 +286,7 @@ function AdminReviews() {
   if (!data.reviews.length) return <p className="empty">No reviews yet.</p>;
   return (
     <table className="table">
-      <thead><tr><th>Date</th><th>Rating</th><th>Review</th><th>Tutorial</th><th>By</th><th /></tr></thead>
+      <thead><tr><th>Date</th><th>Rating</th><th>Review</th><th>Tuition</th><th>By</th><th /></tr></thead>
       <tbody>
         {data.reviews.map((r) => (
           <tr key={r._id} className={r.hidden ? 'dim' : ''}>

@@ -13,11 +13,11 @@ router.use(requireAuth);
 /** Loads the tutorial and works out whether the user is its teacher or an enrolled student. */
 async function access(req) {
   const t = await Tutorial.findById(req.params.id);
-  if (!t) throw new HttpError(404, 'Tutorial not found');
+  if (!t) throw new HttpError(404, 'Tuition not found');
   if (String(t.teacher) === String(req.user._id)) return { t, role: 'teacher' };
   if (req.user.role === 'admin') return { t, role: 'admin' };
   const enr = await Enrollment.exists({ tutorial: t._id, student: req.user._id, status: 'active' });
-  if (!enr) throw new HttpError(403, 'Enroll in this tutorial to join its classes');
+  if (!enr) throw new HttpError(403, 'Enroll in this tuition to join its classes');
   return { t, role: 'student' };
 }
 

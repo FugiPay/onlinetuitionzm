@@ -31,7 +31,7 @@ export default function Reviews({ tutorialId, onChange }) {
       <h2>Reviews</h2>
       {user?.role === 'student' && data.eligibility?.ok && (
         <form className="card form review-form" onSubmit={submit}>
-          <b>{data.mine ? 'Update your review' : 'How is this tutorial going?'}</b>
+          <b>{data.mine ? 'Update your review' : 'How is this tuition going?'}</b>
           <StarInput value={draft.rating} onChange={(rating) => setForm({ ...draft, rating })} />
           <textarea rows={3} maxLength={1500} placeholder="What do you like? What could be better? (optional)" value={draft.comment}
             onChange={(e) => setForm({ ...draft, comment: e.target.value })} />

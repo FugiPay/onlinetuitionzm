@@ -59,7 +59,7 @@ export default function TestEditor() {
       <h1>{id ? 'Edit test' : 'New test'}</h1>
       <form className="card form" onSubmit={save}>
         <div className="row">
-          <label>Tutorial
+          <label>Tuition
             <select value={t.tutorial} disabled={Boolean(id)} onChange={(e) => set('tutorial', e.target.value)}>
               {tutorials.map((x) => <option key={x._id} value={x._id}>{x.title}</option>)}
             </select>

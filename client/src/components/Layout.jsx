@@ -24,7 +24,7 @@ export default function Layout() {
             <span /><span /><span />
           </button>
           <nav className={`nav ${open ? 'open' : ''}`}>
-            <NavLink to="/tutorials">Find a tutorial</NavLink>
+            <NavLink to="/tuitions">Find tuition</NavLink>
             <NavLink to="/learn">Learning Lab</NavLink>
             <NavLink to="/pricing">Pricing</NavLink>
             {user ? (
@@ -48,11 +48,11 @@ export default function Layout() {
         <div className="container footer-grid">
           <div>
             <div className="brand light"><span className="brand-mark" aria-hidden>o</span><span>onlinetuition<b>zm</b></span></div>
-            <p>Live, small-group tutorials with real teachers, for every school child.</p>
+            <p>Live, small-group tuition with real teachers, for every school child.</p>
           </div>
           <div>
             <h4>Learn</h4>
-            <Link to="/tutorials">Browse tutorials</Link>
+            <Link to="/tuitions">Browse tuitions</Link>
             <Link to="/learn">Learning Lab games</Link>
             <Link to="/join/student">Join as a student</Link>
             <Link to="/join/parent">Join as a parent</Link>

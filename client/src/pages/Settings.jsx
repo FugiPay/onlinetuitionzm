@@ -127,7 +127,7 @@ export default function Settings() {
         <div className="family-code">
           <span>Family code</span>
           <b>{family.data.code}</b>
-          <small className="muted">Give this to your parent or guardian so they can follow your classes and pay for tutorials.
+          <small className="muted">Give this to your parent or guardian so they can follow your classes and pay for tuitions.
             {family.data.parents.length > 0 && ` Linked: ${family.data.parents.join(', ')}.`}</small>
         </div>
       )}

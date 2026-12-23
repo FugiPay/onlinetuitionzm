@@ -22,7 +22,7 @@ async function refreshRatings(tutorialId, teacherId) {
 /** Students can review a tutorial they are enrolled in and have attended at least once. */
 async function canReview(studentId, tutorialId) {
   const enrolled = await Enrollment.exists({ student: studentId, tutorial: tutorialId, status: { $in: ['active', 'cancelled'] }, activatedAt: { $exists: true } });
-  if (!enrolled) return { ok: false, reason: 'Only students who joined this tutorial can review it' };
+  if (!enrolled) return { ok: false, reason: 'Only students who joined this tuition can review it' };
   const attended = await Attendance.exists({ user: studentId, tutorial: tutorialId, role: 'student' });
   if (!attended) return { ok: false, reason: 'You can review after attending your first class' };
   return { ok: true };
@@ -54,7 +54,7 @@ router.get('/teacher/:id', async (req, res) => {
 // Student writes or updates their review
 router.post('/tutorial/:id', requireAuth, requireRole('student'), async (req, res) => {
   const tutorial = await Tutorial.findById(req.params.id);
-  if (!tutorial) throw new HttpError(404, 'Tutorial not found');
+  if (!tutorial) throw new HttpError(404, 'Tuition not found');
   const elig = await canReview(req.user._id, tutorial._id);
   if (!elig.ok) throw new HttpError(403, elig.reason);
   const rating = Math.round(Number(req.body.rating));

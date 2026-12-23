@@ -15,7 +15,7 @@ export default function Tutorials() {
 
   return (
     <div className="page container">
-      <h1>Find a tutorial</h1>
+      <h1>Find tuition</h1>
       <div className="filters">
         <input
           type="search"
@@ -38,7 +38,7 @@ export default function Tutorials() {
       </div>
       {loading && <p className="muted">Loading…</p>}
       {error && <p className="alert">{error.message}</p>}
-      {data && !data.tutorials.length && <p className="empty">No tutorials match yet. Try another filter.</p>}
+      {data && !data.tutorials.length && <p className="empty">No tuitions match yet. Try another filter.</p>}
       <div className="grid-cards">{data?.tutorials.map((t) => <TutorialCard key={t._id} t={t} />)}</div>
     </div>
   );

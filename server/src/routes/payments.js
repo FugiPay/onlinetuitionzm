@@ -26,7 +26,7 @@ router.post('/teacher-onboarding', requireAuth, requireRole('teacher'), async (r
     currency: payment.currency,
     customer: req.user,
     title: 'onlinetuitionzm teacher onboarding',
-    description: 'One-off fee to start hosting tutorials',
+    description: 'One-off fee to start hosting tuitions',
     meta: { purpose: 'teacher_onboarding' },
   });
   res.json({ checkoutUrl: link });

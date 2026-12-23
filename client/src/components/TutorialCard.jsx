@@ -9,7 +9,7 @@ export default function TutorialCard({ t }) {
   const days = [...new Set(t.schedule.map((s) => DAYS[s.day].slice(0, 3)))].join(' · ');
   const left = Math.max(0, t.capacity - t.enrolledCount);
   return (
-    <Link to={`/tutorials/${t._id}`} className="tcard">
+    <Link to={`/tuitions/${t._id}`} className="tcard">
       <div className={`tcard-band ${tintFor(t.subject)}`}>
         <span className="chip">{t.subject}</span>
         <span className="chip chip-soft">{t.gradeLevel}</span>

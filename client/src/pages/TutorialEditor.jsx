@@ -23,7 +23,7 @@ export default function TutorialEditor() {
     if (id) api(`/tutorials/${id}`).then(({ tutorial }) => setT({ ...tutorial, startDate: tutorial.startDate?.slice(0, 10) || '', endDate: tutorial.endDate?.slice(0, 10) || '' })).catch((e) => setError(e.message));
   }, [id]);
 
-  if (user.role !== 'teacher') return <div className="page container"><p className="alert">Only teachers can create tutorials.</p></div>;
+  if (user.role !== 'teacher') return <div className="page container"><p className="alert">Only teachers can create tuitions.</p></div>;
   if (user.teacherStatus !== 'active') {
     return <div className="page container narrow"><p className="alert">Activate your teacher account first.</p><Link to="/dashboard">Go to my space →</Link></div>;
   }
@@ -46,7 +46,7 @@ export default function TutorialEditor() {
     };
     try {
       const res = await api(id ? `/tutorials/${id}` : '/tutorials', { method: id ? 'PATCH' : 'POST', body });
-      navigate(`/tutorials/${res.tutorial._id}`);
+      navigate(`/tuitions/${res.tutorial._id}`);
     } catch (err) {
       setError(err.message);
       setSaving(false);
@@ -55,7 +55,7 @@ export default function TutorialEditor() {
 
   return (
     <div className="page container narrow">
-      <h1>{id ? 'Edit tutorial' : 'New tutorial'}</h1>
+      <h1>{id ? 'Edit tuition' : 'New tuition'}</h1>
       <form className="card form" onSubmit={save}>
         <label>Title<input required value={t.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Grade 7 Maths Exam Prep" /></label>
         <div className="row">
@@ -121,11 +121,11 @@ export default function TutorialEditor() {
         </fieldset>
 
         {Number(t.price) > 0 && t.published && !user.payout?.subaccountId && (
-          <p className="alert">Paid tutorials need a payout account before students can see them. <Link to="/dashboard/payouts">Add one</Link>, or untick "Visible to students" to save a draft.</p>
+          <p className="alert">Paid tuitions need a payout account before students can see them. <Link to="/dashboard/payouts">Add one</Link>, or untick "Visible to students" to save a draft.</p>
         )}
         <label className="check"><input type="checkbox" checked={t.published} onChange={(e) => set('published', e.target.checked)} /> Visible to students</label>
         {error && <p className="alert">{error}</p>}
-        <button className="btn btn-primary btn-lg block" disabled={saving}>{saving ? 'Saving…' : 'Save tutorial'}</button>
+        <button className="btn btn-primary btn-lg block" disabled={saving}>{saving ? 'Saving…' : 'Save tuition'}</button>
       </form>
     </div>
   );

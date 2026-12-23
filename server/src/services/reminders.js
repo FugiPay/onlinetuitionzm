@@ -96,7 +96,7 @@ export async function processRenewals(now = new Date()) {
       throw err;
     }
     if (!to) continue;
-    const text = `onlinetuitionzm: ${e.student.name.split(' ')[0]}'s "${e.tutorial.title}" month ends on ${e.paidUntil.toDateString()}. Renew (${e.tutorial.currency} ${e.tutorial.price}) from the tutorial page to keep the seat.`;
+    const text = `onlinetuitionzm: ${e.student.name.split(' ')[0]}'s "${e.tutorial.title}" month ends on ${e.paidUntil.toDateString()}. Renew (${e.tutorial.currency} ${e.tutorial.price}) from the tuition page to keep the seat.`;
     await sendSms(to, text).then(
       () => ReminderLog.updateOne({ tutorial: e.tutorial._id, user: e.student._id, sessionDate: key, startTime: 'renewal' }, { status: 'sent' }),
       (err) => ReminderLog.updateOne({ tutorial: e.tutorial._id, user: e.student._id, sessionDate: key, startTime: 'renewal' }, { status: 'failed', error: err.message })

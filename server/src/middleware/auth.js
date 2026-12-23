@@ -42,7 +42,7 @@ export const requireRole = (...roles) => (req, _res, next) => {
 export function requireActiveTeacher(req, _res, next) {
   if (req.user?.role !== 'teacher') throw new HttpError(403, 'Teachers only');
   const messages = {
-    pending_payment: 'Pay the teacher onboarding fee to start hosting tutorials',
+    pending_payment: 'Pay the teacher onboarding fee to start hosting tuitions',
     pending_approval: 'Your teacher account is waiting for approval',
     rejected: 'Your teacher application was not approved',
     suspended: 'Your teacher account is suspended',

@@ -30,7 +30,7 @@ export default function SubjectHub() {
 
       <div className="section-head">
         <h2>Live {s.name} classes</h2>
-        <Link to="/tutorials">See all tutorials →</Link>
+        <Link to="/tuitions">See all tuitions →</Link>
       </div>
       {loading && <p className="muted">Loading classes…</p>}
       {!loading && tutorials.length === 0 && (
