@@ -24,6 +24,7 @@ const userSchema = new mongoose.Schema(
     ratingCount: Number,
     teacherReviewNote: { type: String, trim: true }, // reason shown to the teacher if rejected or suspended
     disabled: { type: Boolean, default: false },
+    passwordChangedAt: Date, // sign-ins from before this moment stop working
     smsReminders: { type: Boolean, default: true }, // admin can block any account from signing in
     // Where this teacher's share of student payments settles (a Flutterwave subaccount)
     payout: {
@@ -45,6 +46,7 @@ const userSchema = new mongoose.Schema(
 userSchema.pre('save', async function hashPassword() {
   if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 10);
+  if (!this.isNew) this.passwordChangedAt = new Date();
 });
 
 userSchema.methods.checkPassword = function checkPassword(plain) {

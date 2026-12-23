@@ -1,93 +1,87 @@
-# Putting onlinetuitionzm online
+# onlinetuitionzm: the live setup
 
-The platform has three parts, and each one goes to its own home:
-
-| Part | Where it goes | Cost |
+| Part | Where it runs | Address |
 | --- | --- | --- |
-| Website (`client/`) | **Firebase Hosting**, with `firebase deploy` | Free (Spark plan: 10 GB storage, 10 GB of traffic a month) |
-| API server (`server/`) | **Railway**, always on | Hobby plan, about US$5 a month (includes $5 of usage, which a small API like this stays within) |
-| Database | **MongoDB Atlas** | Free (M0, 512 MB, no backups) or Flex from US$8 a month with daily backups |
+| Website (`client/`) | **Firebase Hosting** (free Spark plan) | https://onlinetuitionzm.web.app |
+| API server (`server/`) | **Render** web service, deployed from GitHub `FugiPay/onlinetuitionzm` (root directory `server`) | https://onlinetuitionzm-api.onrender.com |
+| Database | **MongoDB Atlas** | (connection string in Render's `MONGO_URI`) |
+| Emails (password reset, sign-up checks) | **Resend** | free up to 3,000 emails a month (100 a day) |
 
-The API runs SMS reminders and subscription renewals every minute, so it must never sleep. Railway keeps it running all the time, and it can be deployed straight from your Mac with no GitHub account.
-
-Allow about an hour the first time. You need Node.js 22 or newer for the Firebase tools: check with `node -v`.
-
----
+The API sends SMS reminders and processes renewals every minute, so it must never sleep. On Render that means a paid instance (Starter or above): the free instance spins down when idle.
 
 ## 1. Database: MongoDB Atlas
 
-1. Sign up at <https://www.mongodb.com/cloud/atlas/register> and create a cluster. Free (M0) is fine to start; Flex adds daily backups. Pick a region close to Railway's (for example Europe).
+1. Sign up at <https://www.mongodb.com/cloud/atlas/register> and create a cluster. Free (M0) is fine to start; Flex adds daily backups. Pick a region close to your Render region.
 2. **Database Access** → add a database user with a strong password. Save the password.
-3. **Network Access** → add `0.0.0.0/0` (Railway's address can change, so it must be allowed from anywhere; the user and password still protect it).
+3. **Network Access** → add `0.0.0.0/0` (Render's addresses can change, so it must be allowed from anywhere; the user and password still protect it).
 4. **Connect** → Drivers → copy the connection string. Put the password in, and add the database name after `.net/`:
    `mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/onlinetuitionzm?retryWrites=true&w=majority`
 
 Keep this string: it is your `MONGO_URI`.
 
-## 2. API server: Railway
+## 2. API server: Render
 
-1. Sign up at <https://railway.com> and choose the **Hobby** plan.
-2. In Terminal, from the project folder:
-   ```bash
-   cd server
-   npx @railway/cli login
-   npx @railway/cli init        # name it onlinetuitionzm-api
-   npx @railway/cli up          # uploads the server folder and starts the first deploy
-   ```
-   The first deploy will fail until the settings below are added. That's expected.
-3. In the Railway dashboard, open the service → **Variables** → **Raw Editor**, paste this, and replace each `CHANGE_ME`:
-   ```
-   NODE_ENV=production
-   MONGO_URI=CHANGE_ME
-   JWT_SECRET=CHANGE_ME
-   PAYMENTS_MOCK=false
-   FLW_SECRET_KEY=CHANGE_ME
-   FLW_WEBHOOK_HASH=CHANGE_ME
-   CLIENT_URL=https://CHANGE_ME.web.app
-   CORS_ORIGINS=https://CHANGE_ME.firebaseapp.com
-   TEACHER_ONBOARDING_FEE=100
-   PLATFORM_COMMISSION_PERCENT=10
-   SMS_PROVIDER=log
-   COMPANY_NAME=FugiPay Technology Limited
-   CONTACT_EMAIL=hello@fugipay.com
-   CONTACT_PHONE=+260 572 253 599
-   CONTACT_ADDRESS=Lusaka, Zambia
-   ```
-   - `MONGO_URI`: the Atlas string from step 1.
-   - `JWT_SECRET`: a long random string. Run `openssl rand -hex 32` in Terminal and paste the result.
-   - `FLW_SECRET_KEY`: your **live** secret key from the Flutterwave dashboard (see step 4).
-   - `FLW_WEBHOOK_HASH`: any long random string (`openssl rand -hex 24`). You type the same one into Flutterwave in step 4.
-   - `CLIENT_URL` and `CORS_ORIGINS`: your Firebase project ID from step 3. You can fill these in after step 3.
-   - SMS: `log` only writes reminders to the logs. When your Africa's Talking account is ready, set `SMS_PROVIDER=africastalking` and add `AT_USERNAME`, `AT_API_KEY` and `AT_SENDER_ID`.
-   - Live video: add `DAILY_API_KEY` when you have one.
-   - Leave `PORT` out: Railway sets it. Never set `PAYMENTS_MOCK=true` here.
-4. **Settings → Networking → Generate Domain**. You get an address like `https://onlinetuitionzm-api-production.up.railway.app`. Open `<that address>/api/health` in a browser: it should say `"ok":true`.
+The service builds from the `server` folder of the GitHub repo, with build command `npm install` and start command `npm start`. Every push to the main branch redeploys it.
 
-The server checks its settings when it starts in production, and refuses to run with a Flutterwave test key, a short `JWT_SECRET`, a missing webhook hash, a non-https `CLIENT_URL` or a local database. The Railway **Deploy Logs** list exactly what to fix.
+**Environment** (Render → the service → Environment). Needed:
+
+```
+NODE_ENV=production
+MONGO_URI=CHANGE_ME
+JWT_SECRET=CHANGE_ME
+PAYMENTS_MOCK=false
+FLW_SECRET_KEY=CHANGE_ME
+FLW_WEBHOOK_HASH=CHANGE_ME
+CLIENT_URL=https://onlinetuitionzm.web.app
+CORS_ORIGINS=https://onlinetuitionzm.firebaseapp.com
+TEACHER_ONBOARDING_FEE=100
+PLATFORM_COMMISSION_PERCENT=10
+SMS_PROVIDER=log
+COMPANY_NAME=FugiPay Technology Limited
+CONTACT_EMAIL=hello@fugipay.com
+CONTACT_PHONE=+260 572 253 599
+CONTACT_ADDRESS=Lusaka, Zambia
+```
+
+- `JWT_SECRET`: a long random string (`openssl rand -hex 32`). Changing it signs everyone out.
+- `FLW_WEBHOOK_HASH`: any long random string; the same value goes into Flutterwave (step 4).
+- Leave `PORT` out: Render sets it. Never set `PAYMENTS_MOCK=true` here.
+
+**Email (Resend)**, for password reset links and sign-up checks:
+
+1. Sign up at <https://resend.com> (free plan).
+2. **Domains → Add domain** → `fugipay.com`, then add the DNS records Resend shows wherever fugipay.com's DNS is managed. Wait until Resend shows the domain as verified.
+3. **API Keys → Create API key** (sending access).
+4. Add to Render:
+   ```
+   EMAIL_PROVIDER=resend
+   RESEND_API_KEY=re_...
+   EMAIL_FROM=onlinetuitionzm <no-reply@fugipay.com>
+   ```
+Until then, emails are only written to Render's logs (`EMAIL_PROVIDER=log`), and an admin can give anyone a reset link from **Admin → Users → Reset link**.
+
+**SMS (Africa's Talking)**, for class reminders and reset codes by phone: set `SMS_PROVIDER=africastalking`, `AT_USERNAME`, `AT_API_KEY` and `AT_SENDER_ID`.
+
+**Live video:** add `DAILY_API_KEY` when you have one.
+
+Check it: <https://onlinetuitionzm-api.onrender.com/api/health> should say `"ok":true`. The server refuses to start with unsafe production settings (a Flutterwave test key, a short `JWT_SECRET`, no webhook hash, a non-https `CLIENT_URL`, a local database, or `EMAIL_PROVIDER=resend` without a key), and Render's **Logs** say exactly what to fix.
 
 ## 3. Website: Firebase Hosting
 
-1. In the Firebase console (<https://console.firebase.google.com>), click **Create a project**, name it (for example `onlinetuitionzm`), and finish. Google Analytics is optional. The project ID you choose becomes the free address `https://PROJECT-ID.web.app`.
-2. Tell the website where the API is. Copy `client/.env.production.example` to `client/.env.production` and set:
-   ```
-   VITE_API_URL=https://onlinetuitionzm-api-production.up.railway.app
-   ```
-   (your Railway address from step 2, without `/api`).
-3. In Terminal, from the project folder:
-   ```bash
-   npx firebase-tools login
-   npx firebase-tools use --add     # pick your project, and type "default" as the alias
-   npm run deploy:web               # builds the site and runs firebase deploy
-   ```
-   Don't run `firebase init`: `firebase.json` is already set up.
-4. Back in Railway, make sure `CLIENT_URL` is your `https://PROJECT-ID.web.app` address (and `CORS_ORIGINS` the `firebaseapp.com` one), and let it redeploy.
-
-Optional: add your own domain (for example `onlinetuitionzm.com`) in Firebase → Hosting → **Add custom domain**. Then change `CLIENT_URL` in Railway to that address, and put the `web.app` one in `CORS_ORIGINS`.
+`client/.env.production` must contain:
+```
+VITE_API_URL=https://onlinetuitionzm-api.onrender.com
+```
+Then, from the project folder:
+```bash
+npm run build && firebase deploy --only hosting --project onlinetuitionzm
+```
+Don't run `firebase init`: `firebase.json` is already set up.
 
 ## 4. Flutterwave (live payments)
 
-1. Switch the Flutterwave dashboard to **Live** mode (your business must be approved for live payments), and copy the live **secret key** into `FLW_SECRET_KEY` on Railway.
-2. **Settings → Webhooks**: URL `https://YOUR-RAILWAY-ADDRESS/api/payments/webhook`, and secret hash = the same value as `FLW_WEBHOOK_HASH`. Tick the option to receive charge/payment events.
+1. Switch the Flutterwave dashboard to **Live** mode (your business must be approved for live payments), and copy the live **secret key** into `FLW_SECRET_KEY` on Render.
+2. **Settings → Webhooks**: URL `https://onlinetuitionzm-api.onrender.com/api/payments/webhook`, and secret hash = the same value as `FLW_WEBHOOK_HASH`. Tick the option to receive charge/payment events.
 3. Do one real small payment (for example a ZMW 1 test tutorial) and check that it shows up under Admin → Payments.
 
 ## 5. First admin, and no demo data
@@ -102,7 +96,7 @@ Optional: add your own domain (for example `onlinetuitionzm.com`) in Firebase �
 
 ## Updating later
 
-- Website changes: `npm run deploy:web`
-- API changes: `npm run deploy:api` (runs `railway up` in the `server` folder)
+- **API:** apply the update on your Mac, then `git add -A && git commit -m "Update" && git push`. Render redeploys by itself.
+- **Website:** `npm run build && firebase deploy --only hosting --project onlinetuitionzm`.
 
-Both take a minute or two, and the old version keeps running until the new one is ready.
+Do both for an update that touches `server/` and `client/`. Deploying the API first is safest.

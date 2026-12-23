@@ -127,6 +127,11 @@ function Users() {
   const [search, setSearch] = useState('');
   const { data, reload } = useApi(`/admin/users?${new URLSearchParams({ ...(role && { role }), ...(search && { q: search }) })}`);
 
+  const [link, setLink] = useState(null);
+  async function resetLink(u) {
+    const res = await api(`/admin/users/${u._id}/reset-link`, { method: 'POST' });
+    setLink({ name: u.name, ...res });
+  }
   async function toggle(u) {
     await api(`/admin/users/${u._id}`, { method: 'PATCH', body: { disabled: !u.disabled } });
     reload();
@@ -141,6 +146,16 @@ function Users() {
         </select>
       </form>
       {data && <p className="muted small">{data.total} account{data.total === 1 ? '' : 's'}</p>}
+      {link && (
+        <div className="notice reset-link">
+          <span>One-time password reset link for <b>{link.name}</b>, valid for {link.expiresInHours} hours. Send it to them privately (for example by WhatsApp). Anyone with this link can set the password.</span>
+          <input readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label="Reset link" />
+          <span className="nowrap">
+            <button className="btn btn-sun btn-sm" onClick={() => navigator.clipboard?.writeText(link.url)}>Copy</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setLink(null)}>Close</button>
+          </span>
+        </div>
+      )}
       <table className="table">
         <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Phone</th><th>Joined</th><th /></tr></thead>
         <tbody>
@@ -151,7 +166,10 @@ function Users() {
               <td>{u.email}</td>
               <td>{u.phone}</td>
               <td>{new Date(u.createdAt).toLocaleDateString()}</td>
-              <td>{u.role !== 'admin' && <button className="btn btn-ghost btn-sm" onClick={() => toggle(u)}>{u.disabled ? 'Unblock' : 'Block'}</button>}</td>
+              <td className="nowrap">
+                <button className="btn btn-ghost btn-sm" onClick={() => resetLink(u)}>Reset link</button>
+                {u.role !== 'admin' && <button className="btn btn-ghost btn-sm" onClick={() => toggle(u)}>{u.disabled ? 'Unblock' : 'Block'}</button>}
+              </td>
             </tr>
           ))}
         </tbody>

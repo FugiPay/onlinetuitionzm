@@ -26,7 +26,8 @@ export default function Login() {
       <h1>Welcome back</h1>
       <form className="card form" onSubmit={submit}>
         <label>Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-        <label>Password<input type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+        <label>Password<input type="password" required autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+        <p className="hint right"><Link to="/forgot-password">Forgot your password?</Link></p>
         {error && <p className="alert">{error}</p>}
         <button className="btn btn-primary btn-lg block">Sign in</button>
         <p className="muted small center">New here? <Link to="/join">Create an account</Link></p>

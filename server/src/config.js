@@ -33,6 +33,10 @@ if (process.env.NODE_ENV === 'production') {
   if (problems.length) throw new Error(`Not ready for production:\n  - ${problems.join('\n  - ')}`);
 }
 
+if (process.env.EMAIL_PROVIDER === 'resend' && !process.env.RESEND_API_KEY) {
+  throw new Error('Set RESEND_API_KEY to send emails with Resend, or EMAIL_PROVIDER=log');
+}
+
 const commission = Number(process.env.PLATFORM_COMMISSION_PERCENT ?? 10);
 if (!(commission >= 0 && commission < 100)) throw new Error('PLATFORM_COMMISSION_PERCENT must be between 0 and 99');
 
@@ -86,6 +90,13 @@ export const config = {
     atApiKey: process.env.AT_API_KEY,
     atSenderId: process.env.AT_SENDER_ID || undefined,
     reminderMinutes: Number(process.env.REMINDER_MINUTES_BEFORE ?? 30),
+  },
+  // Emails (password reset, sign-up checks): 'resend' or 'log' (prints instead of sending)
+  email: {
+    provider: process.env.EMAIL_PROVIDER || (process.env.RESEND_API_KEY ? 'resend' : 'log'),
+    resendApiKey: process.env.RESEND_API_KEY,
+    from: process.env.EMAIL_FROM || 'onlinetuitionzm <no-reply@fugipay.com>',
+    replyTo: realValue(process.env.CONTACT_EMAIL) || 'hello@fugipay.com',
   },
   // Monthly tutorials: days after the paid period before access stops, and when to send renewal reminders
   renewalGraceDays: Number(process.env.RENEWAL_GRACE_DAYS ?? 3),

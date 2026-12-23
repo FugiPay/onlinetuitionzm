@@ -14,7 +14,10 @@ async function loadUser(req) {
   try {
     const payload = jwt.verify(token, config.jwtSecret);
     const user = await User.findById(payload.sub);
-    return user && !user.disabled ? user : null;
+    if (!user || user.disabled) return null;
+    // A password change signs out every other device
+    if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) return null;
+    return user;
   } catch {
     return null;
   }

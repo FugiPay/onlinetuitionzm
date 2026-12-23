@@ -10,6 +10,8 @@ import TutorialEditor from './pages/TutorialEditor.jsx';
 import PaymentComplete from './pages/PaymentComplete.jsx';
 import Pricing from './pages/Pricing.jsx';
 import Learn from './pages/Learn.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 import SubjectHub from './pages/SubjectHub.jsx';
 import Activity from './pages/Activity.jsx';
 import Admin from './pages/Admin.jsx';
@@ -34,6 +36,8 @@ export default function App() {
         <Route path="tutorials/:id" element={<TutorialDetail />} />
         <Route path="join" element={<Join />} />
         <Route path="login" element={<Login />} />
+        <Route path="forgot-password" element={<ForgotPassword />} />
+        <Route path="reset-password" element={<ResetPassword />} />
         <Route path="pricing" element={<Pricing />} />
         <Route path="learn" element={<Learn />} />
         <Route path="learn/:subject" element={<SubjectHub />} />

@@ -3,6 +3,41 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useApi } from '../useApi.js';
 
+function ChangePassword() {
+  const { signIn } = useAuth();
+  const [f, setF] = useState({ currentPassword: '', newPassword: '', confirm: '' });
+  const [msg, setMsg] = useState({ ok: '', error: '' });
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  async function submit(e) {
+    e.preventDefault();
+    if (f.newPassword !== f.confirm) return setMsg({ error: "The two new passwords don't match" });
+    setBusy(true); setMsg({});
+    try {
+      const res = await api('/auth/change-password', { method: 'POST', body: { currentPassword: f.currentPassword, newPassword: f.newPassword } });
+      signIn(res);
+      setF({ currentPassword: '', newPassword: '', confirm: '' });
+      setMsg({ ok: 'Password changed. Your other devices have been signed out.' });
+    } catch (err) { setMsg({ error: err.message }); } finally { setBusy(false); }
+  }
+
+  return (
+    <form className="card form narrow-card" onSubmit={submit}>
+      <h2 className="mt0">Change password</h2>
+      <label>Current password<input type="password" required autoComplete="current-password" value={f.currentPassword} onChange={set('currentPassword')} /></label>
+      <div className="row">
+        <label>New password<input type="password" required minLength={8} autoComplete="new-password" value={f.newPassword} onChange={set('newPassword')} /></label>
+        <label>Type it again<input type="password" required minLength={8} autoComplete="new-password" value={f.confirm} onChange={set('confirm')} /></label>
+      </div>
+      <p className="hint">At least 8 characters.</p>
+      {msg.ok && <p className="ok">{msg.ok}</p>}
+      {msg.error && <p className="alert">{msg.error}</p>}
+      <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
+    </form>
+  );
+}
+
 export default function Settings() {
   const { user, refresh } = useAuth();
   const [form, setForm] = useState({
@@ -26,6 +61,7 @@ export default function Settings() {
   }
 
   return (
+    <div className="settings-stack">
     <form className="card form narrow-card" onSubmit={save}>
       <h2 className="mt0">Profile and reminders</h2>
       <label>Full name<input required value={form.name} onChange={set('name')} /></label>
@@ -52,5 +88,7 @@ export default function Settings() {
       {msg && <p className={msg === 'Saved' ? 'ok' : 'alert'}>{msg}</p>}
       <button className="btn btn-primary">Save</button>
     </form>
+    <ChangePassword />
+    </div>
   );
 }

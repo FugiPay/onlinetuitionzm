@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import User from '../models/User.js';
+import { issueLinkToken } from '../services/authTokens.js';
+import { resetUrl } from './auth.js';
 import Tutorial from '../models/Tutorial.js';
 import Payment from '../models/Payment.js';
 import Enrollment from '../models/Enrollment.js';
@@ -96,6 +98,14 @@ router.patch('/users/:id', async (req, res) => {
   if (typeof req.body.disabled === 'boolean') user.disabled = req.body.disabled;
   await user.save();
   res.json({ user: user.toPublic() });
+});
+
+// A one-time reset link to pass on to someone who can't get the email or SMS (valid 24 hours)
+router.post('/users/:id/reset-link', async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (!user) throw new HttpError(404, 'User not found');
+  const token = await issueLinkToken(user._id, 'reset', 24 * 60);
+  res.json({ url: resetUrl(token), expiresInHours: 24 });
 });
 
 router.get('/tutorials', async (req, res) => {

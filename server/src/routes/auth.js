@@ -2,10 +2,30 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import User from '../models/User.js';
 import { signToken, requireAuth } from '../middleware/auth.js';
-import { HttpError, pick } from '../utils.js';
+import { HttpError, pick, normalizeMobile } from '../utils.js';
+import { config } from '../config.js';
+import { sendEmail, simpleEmail } from '../services/email.js';
+import { sendSms } from '../services/sms.js';
+import { issueLinkToken, issueCode, findLinkToken, checkCode, consume } from '../services/authTokens.js';
+import AuthToken from '../models/AuthToken.js';
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 50 });
+const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, message: { message: 'Too many attempts. Please wait 15 minutes and try again.' } });
+export const MIN_PASSWORD = 8;
+const RESET_LINK_MINUTES = 60;
+const RESET_CODE_MINUTES = 15;
+
+/** Users whose phone number matches, however it was typed (0977…, +260 977…). */
+export async function usersByPhone(input) {
+  const digits = normalizeMobile(input, config.sms.country);
+  if (!digits) return [];
+  const last9 = digits.slice(-9).split('').join('\\D*');
+  const candidates = await User.find({ phone: { $regex: `${last9}$` } });
+  return candidates.filter((u) => normalizeMobile(u.phone, config.sms.country) === digits);
+}
+
+export const resetUrl = (token) => `${config.clientUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
 router.post('/register', limiter, async (req, res) => {
   const { role } = req.body;
@@ -14,7 +34,7 @@ router.post('/register', limiter, async (req, res) => {
   if (role === 'student') fields.push('gradeLevel', 'guardianName', 'guardianPhone');
   if (role === 'teacher') fields.push('subjects', 'bio');
   const data = pick(req.body, fields);
-  if (!data.password || data.password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
+  if (!data.password || data.password.length < MIN_PASSWORD) throw new HttpError(400, `Password must be at least ${MIN_PASSWORD} characters`);
   if (await User.exists({ email: String(data.email || '').toLowerCase() })) {
     throw new HttpError(409, 'An account with this email already exists');
   }
@@ -33,6 +53,81 @@ router.post('/login', limiter, async (req, res) => {
     throw new HttpError(401, 'Wrong email or password');
   }
   if (user.disabled) throw new HttpError(403, 'This account has been suspended. Please contact onlinetuitionzm.');
+  res.json({ token: signToken(user), user: user.toPublic() });
+});
+
+// Forgotten password: an email link, or a 6-digit code by SMS. The answer never says whether an account exists.
+router.post('/forgot-password', resetLimiter, async (req, res) => {
+  const identifier = String(req.body.identifier || '').trim();
+  if (!identifier) throw new HttpError(400, 'Enter your email address or phone number');
+  if (identifier.includes('@')) {
+    const user = await User.findOne({ email: identifier.toLowerCase() });
+    if (user && !user.disabled) {
+      const token = await issueLinkToken(user._id, 'reset', RESET_LINK_MINUTES);
+      const mail = simpleEmail({
+        name: user.name.split(' ')[0],
+        intro: 'Someone (hopefully you) asked to reset your onlinetuitionzm password. Choose a new one with the button below.',
+        buttonText: 'Choose a new password',
+        url: resetUrl(token),
+        outro: `This link works once and expires in ${RESET_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+      });
+      await sendEmail({ to: user.email, subject: 'Reset your onlinetuitionzm password', ...mail }).catch((err) => console.error('Reset email failed:', err.message));
+    }
+    return res.json({ ok: true, channel: 'email' });
+  }
+  const matches = await usersByPhone(identifier);
+  const active = matches.filter((u) => !u.disabled);
+  const to = normalizeMobile(identifier, config.sms.country);
+  if (active.length === 1 && to) {
+    const code = await issueCode(active[0]._id, 'reset', RESET_CODE_MINUTES);
+    await sendSms(to, `onlinetuitionzm: your password reset code is ${code}. It expires in ${RESET_CODE_MINUTES} minutes. Don't share it with anyone.`)
+      .catch((err) => console.error('Reset SMS failed:', err.message));
+  } else if (active.length > 1 && to) {
+    // A shared family number: we can't tell which account is meant
+    await sendSms(to, 'onlinetuitionzm: more than one account uses this phone number, so please reset your password with your email address instead.')
+      .catch((err) => console.error('Reset SMS failed:', err.message));
+  }
+  res.json({ ok: true, channel: 'sms' });
+});
+
+// Is this reset link still good? (lets the page say so before the user types a new password)
+router.get('/reset-password/:token', resetLimiter, async (req, res) => {
+  const t = await findLinkToken(req.params.token, 'reset');
+  if (!t) throw new HttpError(410, 'This reset link has expired or was already used. Please ask for a new one.');
+  const user = await User.findById(t.user);
+  res.json({ ok: true, email: user?.email });
+});
+
+// Set a new password with an email link token, or a phone number + SMS code. Signs the user in.
+router.post('/reset-password', resetLimiter, async (req, res) => {
+  const password = String(req.body.password || '');
+  if (password.length < MIN_PASSWORD) throw new HttpError(400, `Your new password must be at least ${MIN_PASSWORD} characters`);
+  let token;
+  if (req.body.token) {
+    token = await findLinkToken(String(req.body.token), 'reset');
+    if (!token) throw new HttpError(410, 'This reset link has expired or was already used. Please ask for a new one.');
+  } else {
+    const [user] = (await usersByPhone(req.body.phone)).filter((u) => !u.disabled);
+    token = user && (await checkCode(user._id, 'reset', req.body.code));
+    if (!token) throw new HttpError(400, 'That code is wrong or has expired. Check the SMS, or ask for a new code.');
+  }
+  if (!(await consume(token))) throw new HttpError(410, 'This reset was already used. Please ask for a new one.');
+  const user = await User.findById(token.user);
+  if (!user || user.disabled) throw new HttpError(403, 'This account has been suspended. Please contact onlinetuitionzm.');
+  user.password = password;
+  await user.save();
+  await AuthToken.deleteMany({ user: user._id, purpose: 'reset' });
+  res.json({ token: signToken(user), user: user.toPublic() });
+});
+
+// Change password while signed in. Other devices are signed out; this one gets a fresh sign-in.
+router.post('/change-password', requireAuth, resetLimiter, async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  const user = await User.findById(req.user._id).select('+password');
+  if (!(await user.checkPassword(String(currentPassword || '')))) throw new HttpError(400, 'Your current password is not right');
+  if (String(newPassword || '').length < MIN_PASSWORD) throw new HttpError(400, `Your new password must be at least ${MIN_PASSWORD} characters`);
+  user.password = String(newPassword);
+  await user.save();
   res.json({ token: signToken(user), user: user.toPublic() });
 });
 

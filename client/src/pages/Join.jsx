@@ -50,7 +50,8 @@ export default function Join() {
         <label>Full name<input required onChange={set('name')} /></label>
         <label>Email<input type="email" required onChange={set('email')} /></label>
         <label>Phone<input type="tel" onChange={set('phone')} placeholder="Used for mobile money" /></label>
-        <label>Password<input type="password" required minLength={6} onChange={set('password')} /></label>
+        <label>Password<input type="password" required minLength={8} autoComplete="new-password" onChange={set('password')} /></label>
+        <p className="hint">At least 8 characters.</p>
         {role === 'student' ? (
           <>
             <label>Grade

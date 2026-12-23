@@ -4,7 +4,7 @@
 
 Live tutorials for school children, built on the MERN stack (MongoDB, Express, React, Node).
 
-**Going live:** see [DEPLOY.md](DEPLOY.md) (website on Firebase Hosting, API on Railway, database on MongoDB Atlas).
+**Going live:** see [DEPLOY.md](DEPLOY.md) (website on Firebase Hosting, API on Render, database on MongoDB Atlas).
 
 onlinetuitionzm is a service of **FugiPay Technology Limited**. Contact details (email, phone, address) come from `CONTACT_EMAIL`, `CONTACT_PHONE` and `CONTACT_ADDRESS` in `server/.env`, and the footer company name from `COMPANY_NAME` (default FugiPay Technology Limited).
 
@@ -90,6 +90,13 @@ Each reminder is logged once per person per session (`ReminderLog`, unique index
 Providers (`SMS_PROVIDER`):
 - `africastalking`: set `AT_USERNAME`, `AT_API_KEY` and optionally an approved `AT_SENDER_ID`. Use username `sandbox` to test with Africa's Talking's simulator.
 - `log` (default): prints messages to the server log instead of sending.
+
+## Passwords
+
+- **Forgot password** (`/forgot-password`): with an email address, the account gets a one-time link (valid 60 minutes). With a phone number, it gets a 6-digit SMS code (valid 15 minutes, 5 tries). The page never reveals whether an account exists. A phone number shared by several accounts (a family phone) gets a message asking to use the email address instead.
+- **Change password**: My space → Settings. Changing or resetting a password signs the account out on every other device.
+- **Admin → Users → Reset link**: a one-time link (valid 24 hours) to pass on privately, for anyone who can't receive the email or SMS.
+- Emails go through Resend when `EMAIL_PROVIDER=resend` and `RESEND_API_KEY` are set. Otherwise (`EMAIL_PROVIDER=log`, the default) they are printed in the server log. New passwords need at least 8 characters; existing shorter passwords keep working.
 
 ## Learning Lab (free, no sign-in)
 

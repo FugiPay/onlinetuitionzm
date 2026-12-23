@@ -425,3 +425,10 @@ a.bubble:hover, a.bubble:focus-visible { box-shadow: 0 0 0 3px var(--sun), var(-
   .b2 { top: 0; right: 0; }
   .b3 { bottom: -6px; }
 }
+
+/* Accounts (v1.10) */
+.settings-stack { display: grid; gap: 1.5rem; }
+.hint.right { text-align: right; margin-top: -.6rem; }
+.reset-link { flex-wrap: wrap; gap: .7rem; }
+.reset-link input { flex: 1 1 320px; font-family: monospace; font-size: .85rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 10px; }
+.nowrap { white-space: nowrap; }
