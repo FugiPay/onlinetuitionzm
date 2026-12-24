@@ -5,6 +5,15 @@ import { AuthProvider } from './auth.jsx';
 import App from './App.jsx';
 import './styles.css';
 
+// Open the connection to the API server early, while the page is still loading
+if (import.meta.env.VITE_API_URL) {
+  const link = document.createElement('link');
+  link.rel = 'preconnect';
+  link.href = new URL(import.meta.env.VITE_API_URL).origin;
+  link.crossOrigin = 'anonymous';
+  document.head.appendChild(link);
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>

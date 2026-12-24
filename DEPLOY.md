@@ -64,6 +64,16 @@ Until then, emails are only written to Render's logs (`EMAIL_PROVIDER=log`), and
 
 **Live video:** add `DAILY_API_KEY` when you have one.
 
+**Google sign-in** (the "Sign up with Google" and "Sign in with Google" buttons):
+
+1. Open <https://console.cloud.google.com> and pick the **onlinetuitionzm** project (the one Firebase made).
+2. **Google Auth Platform → Branding:** app name `onlinetuitionzm`, support email `hello@fugipay.com`, home page `https://onlinetuitionzm.web.app`, and the privacy and terms links (`/privacy`, `/terms`).
+3. **Audience:** choose **External**, then **Publish app** so anyone can sign in (only name and email are asked for, so Google doesn't need to review it).
+4. **Clients → Create client → Web application.** Under **Authorized JavaScript origins** add `https://onlinetuitionzm.web.app` and `https://onlinetuitionzm.firebaseapp.com`. No redirect URIs are needed.
+5. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`; it isn't secret) and add it to Render as `GOOGLE_CLIENT_ID`.
+
+The buttons appear on the sign-in and sign-up pages as soon as Render restarts. Without it they stay hidden and everything else works as before. People who join with Google have no password; they can set one any time with **Forgot your password?**
+
 Check it: <https://onlinetuitionzm-api.onrender.com/api/health> should say `"ok":true`. The server refuses to start with unsafe production settings (a Flutterwave test key, a short `JWT_SECRET`, no webhook hash, a non-https `CLIENT_URL`, a local database, or `EMAIL_PROVIDER=resend` without a key), and Render's **Logs** say exactly what to fix.
 
 ## 3. Website: Firebase Hosting

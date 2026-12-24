@@ -77,6 +77,11 @@ export const config = {
   // Time zone the tutorial schedules are written in
   timezone: process.env.SCHOOL_TIMEZONE || 'Africa/Lusaka',
   // Live classes inside onlinetuitionzm (Daily.co). Without a key, classes use the teacher's meeting link.
+  // Google sign-in: the OAuth "Web application" client ID from Google Cloud (public, not a secret)
+  google: {
+    clientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+    jwksUrl: process.env.GOOGLE_JWKS_URL || 'https://www.googleapis.com/oauth2/v3/certs',
+  },
   daily: {
     apiKey: process.env.DAILY_API_KEY,
     baseUrl: process.env.DAILY_API_URL || 'https://api.daily.co/v1',

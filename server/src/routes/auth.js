@@ -2,7 +2,10 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import User from '../models/User.js';
 import { signToken, requireAuth } from '../middleware/auth.js';
+import crypto from 'node:crypto';
+import { ipKeyGenerator } from 'express-rate-limit';
 import { HttpError, pick, normalizeMobile } from '../utils.js';
+import { verifyGoogleCredential } from '../services/google.js';
 import { config } from '../config.js';
 import { sendEmail, simpleEmail } from '../services/email.js';
 import { sendSms } from '../services/sms.js';
@@ -11,8 +14,16 @@ import AuthToken from '../models/AuthToken.js';
 import { checksAvailable, sendEmailCheck, sendPhoneCheck } from '../services/verification.js';
 
 const router = Router();
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 50 });
-const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, message: { message: 'Too many attempts. Please wait 15 minutes and try again.' } });
+// Count attempts per visitor. Behind Render's proxies req.ip can be a proxy's address, so use the
+// visitor's own address from the forwarding headers. Many Zambian mobile users share one address, so
+// the sign-in limit is generous.
+function visitorKey(req) {
+  const fwd = String(req.headers['cf-connecting-ip'] || req.headers['true-client-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return ipKeyGenerator(fwd || req.ip || 'unknown');
+}
+const tooMany = { message: 'Too many attempts. Please wait 15 minutes and try again.' };
+const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 200, keyGenerator: visitorKey, message: tooMany, validate: { keyGeneratorIpFallback: false } });
+const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, keyGenerator: visitorKey, message: tooMany, validate: { keyGeneratorIpFallback: false } });
 export const MIN_PASSWORD = 8;
 const RESET_LINK_MINUTES = 60;
 const RESET_CODE_MINUTES = 15;
@@ -28,21 +39,28 @@ export async function usersByPhone(input) {
 
 export const resetUrl = (token) => `${config.clientUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
-router.post('/register', limiter, async (req, res) => {
-  const { role } = req.body;
+/** Checks the sign-up form (role, consent, guardian details) and returns the fields to save. */
+function signupFields(body, { withPassword = true } = {}) {
+  const { role } = body;
   if (!['student', 'teacher', 'parent'].includes(role)) throw new HttpError(400, 'Choose student, parent or teacher');
-  const fields = ['name', 'email', 'phone', 'password'];
+  const fields = ['name', 'email', 'phone'];
+  if (withPassword) fields.push('password');
   if (role === 'student') fields.push('gradeLevel', 'guardianName', 'guardianPhone');
   if (role === 'teacher') fields.push('subjects', 'bio');
-  const data = pick(req.body, fields);
-  if (!data.password || data.password.length < MIN_PASSWORD) throw new HttpError(400, `Password must be at least ${MIN_PASSWORD} characters`);
-  if (req.body.acceptTerms !== true) throw new HttpError(400, 'Please agree to the Terms of Use and Privacy Policy');
+  const data = pick(body, fields);
+  if (withPassword && (!data.password || data.password.length < MIN_PASSWORD)) throw new HttpError(400, `Password must be at least ${MIN_PASSWORD} characters`);
+  if (body.acceptTerms !== true) throw new HttpError(400, 'Please agree to the Terms of Use and Privacy Policy');
   if (role === 'student') {
     if (!String(data.guardianName || '').trim() || !String(data.guardianPhone || '').trim()) {
       throw new HttpError(400, "Please add your parent or guardian's name and phone number");
     }
-    if (req.body.guardianConsent !== true) throw new HttpError(400, 'A parent or guardian needs to agree before a student can join');
+    if (body.guardianConsent !== true) throw new HttpError(400, 'A parent or guardian needs to agree before a student can join');
   }
+  return { role, data };
+}
+
+router.post('/register', limiter, async (req, res) => {
+  const { role, data } = signupFields(req.body);
   if (await User.exists({ email: String(data.email || '').toLowerCase() })) {
     throw new HttpError(409, 'An account with this email already exists');
   }
@@ -58,6 +76,44 @@ router.post('/register', limiter, async (req, res) => {
   });
   await sendEmailCheck(user).catch((err) => console.error('Confirmation email failed:', err.message));
   res.status(201).json({ token: signToken(user), user: user.toPublic(), checks: checksAvailable() });
+});
+
+// Google sign-in and sign-up. Signs in whoever already has an account with that Google address;
+// otherwise creates one when the sign-up form (role, consent) came with it.
+router.post('/google', limiter, async (req, res) => {
+  const g = await verifyGoogleCredential(req.body.credential);
+  let user = await User.findOne({ $or: [{ googleId: g.sub }, { email: g.email }] }).select('+googleId');
+  let created = false;
+  if (!user) {
+    if (!req.body.role) {
+      throw new HttpError(404, `There's no onlinetuitionzm account for ${g.email} yet. Create one first.`);
+    }
+    const { role, data } = signupFields(req.body, { withPassword: false });
+    const now = new Date();
+    user = await User.create({
+      ...data,
+      name: String(data.name || '').trim() || g.name || g.email.split('@')[0],
+      email: g.email,
+      // No password yet: they can set one any time with "Forgot your password?"
+      password: crypto.randomBytes(32).toString('base64url'),
+      googleId: g.sub,
+      emailVerifiedAt: now,
+      role,
+      teacherStatus: role === 'teacher' ? 'pending_payment' : undefined,
+      termsVersion: config.termsVersion,
+      termsAcceptedAt: now,
+      guardianConsentAt: role === 'student' ? now : undefined,
+      verificationRequired: true,
+    });
+    created = true;
+  } else {
+    if (user.disabled) throw new HttpError(403, 'This account has been suspended. Please contact onlinetuitionzm.');
+    // Google has confirmed this address belongs to them
+    if (!user.googleId) user.googleId = g.sub;
+    if (!user.emailVerifiedAt) user.emailVerifiedAt = new Date();
+    if (user.isModified()) await user.save();
+  }
+  res.status(created ? 201 : 200).json({ token: signToken(user), user: user.toPublic(), checks: checksAvailable(), created });
 });
 
 router.post('/login', limiter, async (req, res) => {

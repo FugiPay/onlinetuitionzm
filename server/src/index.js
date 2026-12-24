@@ -27,20 +27,23 @@ app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
-        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://accounts.google.com/gsi/style'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        frameSrc: ["'self'", 'https://*.daily.co'],
-        connectSrc: ["'self'", 'https://*.daily.co', 'wss://*.daily.co'],
+        frameSrc: ["'self'", 'https://*.daily.co', 'https://accounts.google.com/gsi/'],
+        connectSrc: ["'self'", 'https://*.daily.co', 'wss://*.daily.co', 'https://accounts.google.com/gsi/'],
         mediaSrc: ["'self'", 'blob:', 'https:'],
       },
     },
   })
 );
-app.use(cors({ origin: [config.clientUrl, ...config.corsOrigins] }));
+// maxAge lets browsers skip the extra permission check before each request for 2 hours,
+// which matters on slow mobile data
+app.use(cors({ origin: [config.clientUrl, ...config.corsOrigins], maxAge: 7200 }));
 app.use(express.json({ limit: '1mb' }));
 
 // Which optional services are switched on, so the site only promises what works
-app.get('/api/features', (_req, res) => res.json({ sms: config.sms.provider !== 'log', video: liveVideoEnabled() }));
+app.get('/api/features', (_req, res) => res.json({ sms: config.sms.provider !== 'log', video: liveVideoEnabled(), googleClientId: config.google.clientId || null }));
 app.get('/api/health', (_req, res) => res.json({ ok: mongoose.connection.readyState === 1, db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected', paymentsMock: config.paymentsMock }));
 app.use('/api/auth', authRoutes);
 app.use('/api/tutorials', tutorialRoutes);

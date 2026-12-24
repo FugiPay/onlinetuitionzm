@@ -7,10 +7,10 @@ let cache = null;
 let pending = null;
 
 export function useFeatures() {
-  const [features, setFeatures] = useState(cache || { sms: false, video: false });
+  const [features, setFeatures] = useState(cache || { sms: false, video: false, googleClientId: null });
   useEffect(() => {
     if (cache) return;
-    pending ||= api('/features').then((f) => (cache = { sms: !!f.sms, video: !!f.video })).catch(() => null);
+    pending ||= api('/features').then((f) => (cache = { sms: !!f.sms, video: !!f.video, googleClientId: f.googleClientId || null })).catch(() => null);
     let alive = true;
     pending.then((f) => { if (alive && f) setFeatures(f); });
     return () => { alive = false; };

@@ -33,6 +33,7 @@ const userSchema = new mongoose.Schema(
     verificationRequired: { type: Boolean, default: false },
     emailVerifiedAt: Date,
     phoneVerifiedAt: Date,
+    googleId: { type: String, index: { unique: true, sparse: true }, select: false },
     smsReminders: { type: Boolean, default: true }, // admin can block any account from signing in
     // Where this teacher's share of student payments settles (a Flutterwave subaccount)
     payout: {
@@ -66,7 +67,7 @@ userSchema.methods.hasPayout = function hasPayout() {
 };
 
 userSchema.methods.toPublic = function toPublic() {
-  const { password, __v, ...rest } = this.toObject();
+  const { password, googleId, __v, ...rest } = this.toObject();
   return rest;
 };
 

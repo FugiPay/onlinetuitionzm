@@ -3,6 +3,19 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { ROLE_THEMES } from '../themes.js';
+import GoogleButton from '../components/GoogleButton.jsx';
+
+/** Reads the name and email inside a Google credential, only to show who is signing up. The server checks it properly. */
+function googleProfile(credential) {
+  try {
+    const part = credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(atob(part).split('').map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`).join(''));
+    const { name, email } = JSON.parse(json);
+    return { name, email };
+  } catch {
+    return { name: '', email: '' };
+  }
+}
 
 const GRADES = Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`);
 const ROLES = ['student', 'parent', 'teacher'];
@@ -44,6 +57,7 @@ export default function JoinRole() {
   const [form, setForm] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [google, setGoogle] = useState(null); // { credential, name, email } once they pick a Google account
   const { signIn } = useAuth();
   const navigate = useNavigate();
   if (!ROLES.includes(role)) return <Navigate replace to="/join" />;
@@ -58,11 +72,28 @@ export default function JoinRole() {
     try {
       const body = { ...form, role, acceptTerms: !!form.acceptTerms, guardianConsent: role === 'student' && !!form.guardianConsent };
       if (role === 'teacher') body.subjects = (form.subjects || '').split(',').map((s) => s.trim()).filter(Boolean);
-      signIn(await api('/auth/register', { method: 'POST', body }));
+      if (google) {
+        delete body.password;
+        delete body.email;
+        body.credential = google.credential;
+        if (!body.name) body.name = google.name;
+      }
+      let res;
+      try {
+        res = await api(google ? '/auth/google' : '/auth/register', { method: 'POST', body });
+      } catch (err) {
+        // On a weak connection the first try can create the account but lose the reply, so the retry
+        // says the email is taken. If the password matches, that account is theirs: sign them in.
+        if (err.status !== 409 || google) throw err;
+        res = await api('/auth/login', { method: 'POST', body: { email: body.email, password: body.password } }).catch(() => { throw err; });
+      }
+      signIn(res);
       const next = params.get('next');
+      if (google && res.created === false) return navigate(res.user.role === 'admin' ? '/admin' : '/dashboard');
       navigate(next?.startsWith('/') ? next : '/dashboard');
     } catch (err) {
       setError(err.message);
+      if (google && err.status === 401) setGoogle(null); // expired: pick the Google account again
     } finally {
       setBusy(false);
     }
@@ -87,11 +118,25 @@ export default function JoinRole() {
 
         <form className="card form join-form" onSubmit={submit}>
           <h2 className="mt0"><span aria-hidden>{t.emoji}</span> {t.formTitle}</h2>
-          <label>{role === 'student' ? 'Your full name' : 'Full name'}<input required autoComplete="name" onChange={set('name')} /></label>
-          <label>Email<input type="email" required autoComplete="email" onChange={set('email')} /></label>
+          {google ? (
+            <div className="google-chosen">
+              <span>Signing up with Google as <b>{google.email}</b></span>
+              <button type="button" className="linklike" onClick={() => setGoogle(null)}>Use email instead</button>
+            </div>
+          ) : (
+            <GoogleButton text="signup_with" onCredential={(credential) => { setError(''); setGoogle({ credential, ...googleProfile(credential) }); setForm((f) => ({ ...f, name: f.name || googleProfile(credential).name })); }}>
+              <p className="or-line"><span>or fill in your details</span></p>
+            </GoogleButton>
+          )}
+          <label>{role === 'student' ? 'Your full name' : 'Full name'}<input required autoComplete="name" value={form.name || ''} onChange={set('name')} /></label>
+          {!google && <label>Email<input type="email" required autoComplete="email" onChange={set('email')} /></label>}
           <label>Phone<input type="tel" autoComplete="tel" onChange={set('phone')} placeholder={role === 'teacher' ? 'For payouts' : 'Used for mobile money'} /></label>
-          <label>Password<input type="password" required minLength={8} autoComplete="new-password" onChange={set('password')} /></label>
-          <p className="hint">At least 8 characters.</p>
+          {!google && (
+            <>
+              <label>Password<input type="password" required minLength={8} autoComplete="new-password" onChange={set('password')} /></label>
+              <p className="hint">At least 8 characters.</p>
+            </>
+          )}
 
           {role === 'student' && (
             <>
