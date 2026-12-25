@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { sharePages } from './share-pages.js';
 
 import fs from 'node:fs';
 
@@ -15,7 +16,7 @@ function apiPort() {
 const API = process.env.VITE_API_PROXY || `http://localhost:${apiPort()}`;
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), sharePages()],
   server: {
     proxy: {
       '/api': {

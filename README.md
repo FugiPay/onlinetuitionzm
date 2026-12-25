@@ -95,6 +95,10 @@ Providers (`SMS_PROVIDER`):
 
 Each kind of account has its own sign-up page and colour theme, which carries on into its dashboard: `/join/student` (blue), `/join/parent` (purple) and `/join/teacher` (teal). `/join` asks who is signing up, and old links such as `/join?role=teacher` still work. The wording lives in `client/src/themes.js` and the colours in `styles.css` (`.theme-student`, `.theme-parent`, `.theme-teacher`). The admin area keeps the standard green.
 
+## Link previews
+
+When someone shares a link on WhatsApp or Facebook, those apps read the page's preview tags without running the site's code. The build therefore writes a small page for each address people share, with its own title, description and picture. The wording is in `client/share-pages.js`, the pictures are in `client/public/og/`, and `firebase.json` points each address at its page. To add another address, add it in both places. The icons are in `client/public/`.
+
 ## Google sign-in
 
 Set `GOOGLE_CLIENT_ID` (see DEPLOY.md) and "Sign up with Google" appears on every sign-up page and "Sign in with Google" on the sign-in page. Sign-up with Google still asks for the role's details and consent ticks. If someone already has an account with that email, Google signs them into it. The server checks Google's signature and audience itself (`server/src/services/google.js`).
