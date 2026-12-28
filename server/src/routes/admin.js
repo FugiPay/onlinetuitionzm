@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import User from '../models/User.js';
 import { issueLinkToken } from '../services/authTokens.js';
+import { sendEmailCheck } from '../services/verification.js';
 import { resetUrl } from './auth.js';
 import Tutorial from '../models/Tutorial.js';
 import Payment from '../models/Payment.js';
@@ -80,7 +81,9 @@ router.patch('/teachers/:id/status', async (req, res) => {
   const teacher = await User.findOne({ _id: req.params.id, role: 'teacher' });
   if (!teacher) throw new HttpError(404, 'Teacher not found');
   if (teacher.teacherStatus === 'pending_payment' && status === 'active') {
-    throw new HttpError(409, 'This teacher has not paid the onboarding fee yet');
+    // An admin may let a teacher in without the fee (waiveFee), e.g. early or invited teachers
+    if (req.body.waiveFee !== true) throw new HttpError(409, 'This teacher has not paid the onboarding fee yet');
+    teacher.teacherFeeWaivedAt = new Date();
   }
   teacher.teacherStatus = status;
   teacher.teacherReviewNote = status === 'active' ? undefined : String(note || '').slice(0, 500);
@@ -99,6 +102,26 @@ router.patch('/users/:id', async (req, res) => {
   if (req.body.emailVerified === true && !user.emailVerifiedAt) user.emailVerifiedAt = new Date();
   await user.save();
   res.json({ user: user.toPublic() });
+});
+
+// Send the email-confirmation link again
+router.post('/users/:id/resend-confirmation', async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (!user) throw new HttpError(404, 'User not found');
+  if (user.emailVerifiedAt) throw new HttpError(409, 'This email is already confirmed');
+  await sendEmailCheck(user);
+  res.json({ ok: true });
+});
+
+// Send it to every teacher who still hasn't confirmed (e.g. after emails failed for a while)
+router.post('/teachers/resend-confirmations', async (_req, res) => {
+  const teachers = await User.find({ role: 'teacher', verificationRequired: true, emailVerifiedAt: null, disabled: { $ne: true } }).limit(500);
+  let sent = 0;
+  let failed = 0;
+  for (const t of teachers) {
+    try { await sendEmailCheck(t); sent++; } catch (err) { failed++; console.error('Confirmation email failed:', t.email, err.message); }
+  }
+  res.json({ sent, failed });
 });
 
 // A one-time reset link to pass on to someone who can't get the email or SMS (valid 24 hours)

@@ -68,9 +68,10 @@ const STATUS_LABEL = {
 };
 
 function Teachers() {
-  const [status, setStatus] = useState('pending_approval');
+  const [status, setStatus] = useState('');
   const { data, reload } = useApi(`/admin/users?role=teacher${status ? `&teacherStatus=${status}` : ''}`);
   const [err, setErr] = useState('');
+  const [note, setNote] = useState('');
 
   async function setTeacher(id, next) {
     let note;
@@ -87,15 +88,36 @@ function Teachers() {
     }
   }
 
+  async function act(path, okText) {
+    setErr(''); setNote('');
+    try { await api(path, { method: 'POST' }); setNote(okText); reload(); } catch (e) { setErr(e.message); }
+  }
+  async function confirmEmail(t) {
+    setErr(''); setNote('');
+    try { await api(`/admin/users/${t._id}`, { method: 'PATCH', body: { emailVerified: true } }); setNote(`${t.name}'s email is marked confirmed.`); reload(); } catch (e) { setErr(e.message); }
+  }
+  async function waive(t) {
+    if (!window.confirm(`Approve ${t.name} without the onboarding fee?`)) return;
+    setErr(''); setNote('');
+    try { await api(`/admin/teachers/${t._id}/status`, { method: 'PATCH', body: { status: 'active', waiveFee: true } }); setNote(`${t.name} is approved without the fee.`); reload(); } catch (e) { setErr(e.message); }
+  }
+  async function resendAll() {
+    if (!window.confirm('Send the confirmation email again to every teacher who has not confirmed?')) return;
+    setErr(''); setNote('');
+    try { const r = await api('/admin/teachers/resend-confirmations', { method: 'POST' }); setNote(`Sent to ${r.sent} teacher${r.sent === 1 ? '' : 's'}${r.failed ? `, ${r.failed} failed` : ''}.`); } catch (e) { setErr(e.message); }
+  }
+
   return (
     <>
       <div className="filters">
+        <button className="btn btn-outline btn-sm" onClick={resendAll}>Send confirmation to all unconfirmed</button>
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All teachers</option>
           {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
       {err && <p className="alert">{err}</p>}
+      {note && <p className="ok-note">{note}</p>}
       {data && !data.users.length && <p className="empty">Nobody here.</p>}
       <div className="list">
         {data?.users.map((t) => (
@@ -104,8 +126,21 @@ function Teachers() {
               <b>{t.name}</b> <span className={`status st-${t.teacherStatus}`}>{STATUS_LABEL[t.teacherStatus]}</span>
               <div className="muted small">{t.email}{t.phone ? ` · ${t.phone}` : ''} · {t.subjects?.join(', ') || 'No subjects listed'}</div>
               {t.bio && <div className="small">{t.bio}</div>}
-              <div className="muted small">Payout: {t.payout?.subaccountId ? `${t.payout.bankName} ending ${t.payout.accountLast4}` : 'not set'}</div>
+              <div className="muted small">
+                Email: {t.emailVerifiedAt ? 'confirmed' : t.verificationRequired ? <b className="warn-text">not confirmed</b> : 'not needed (older account)'}
+                {' · '}Payout: {t.payout?.subaccountId ? `${t.payout.bankName} ending ${t.payout.accountLast4}` : t.teacherStatus === 'active' ? 'not set yet' : 'set after paying'}
+                {t.teacherFeeWaivedAt && ' · Fee waived'}
+              </div>
             </div>
+            {!t.emailVerifiedAt && t.verificationRequired && (
+              <>
+                <button className="btn btn-ghost btn-sm" onClick={() => act(`/admin/users/${t._id}/resend-confirmation`, `Confirmation email sent to ${t.email}.`)}>Send confirmation again</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => confirmEmail(t)}>Mark email confirmed</button>
+              </>
+            )}
+            {t.teacherStatus === 'pending_payment' && (
+              <button className="btn btn-outline btn-sm" onClick={() => waive(t)}>Approve without fee</button>
+            )}
             {t.teacherStatus !== 'active' && t.teacherStatus !== 'pending_payment' && (
               <button className="btn btn-primary btn-sm" onClick={() => setTeacher(t._id, 'active')}>Approve</button>
             )}

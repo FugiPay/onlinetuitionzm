@@ -125,7 +125,7 @@ function StudentHome() {
 }
 
 function TeacherHome() {
-  const { user } = useAuth();
+  const { user, checks } = useAuth();
   const { data } = useApi('/tutorials/mine');
   const fees = useApi('/fees').data;
   const [busy, setBusy] = useState(false);
@@ -168,9 +168,22 @@ function TeacherHome() {
     return (
       <div className="activate card">
         <h2>Activate your teacher account</h2>
-        <p>Pay the one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} to start creating tuitions and accepting students.</p>
-        <button className="btn btn-sun btn-lg" disabled={busy} onClick={payFee}>{busy ? 'Opening checkout…' : 'Pay onboarding fee'}</button>
-        {err && <p className="alert">{err}</p>}
+        {checks.email && user.verificationRequired && !user.emailVerifiedAt ? (
+          <>
+            <ol className="steps-list">
+              <li className="now"><b>Confirm your email address.</b> We sent a link to <b>{user.email}</b>. Can't find it? Check your spam folder, or press <b>Send it again</b> in the yellow notice above.</li>
+              <li><b>Pay the one-off onboarding fee</b>{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''}. The button appears here once your email is confirmed.</li>
+              <li><b>Our team reviews your application</b>, then you can create tuitions.</li>
+            </ol>
+            <p className="muted small">Already clicked the link? <button type="button" className="linklike" onClick={() => window.location.reload()}>Refresh this page</button>. Wrong email address? Contact us and we'll fix it.</p>
+          </>
+        ) : (
+          <>
+            <p>Pay the one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} to start creating tuitions and accepting students.</p>
+            <button className="btn btn-sun btn-lg" disabled={busy} onClick={payFee}>{busy ? 'Opening checkout…' : 'Pay onboarding fee'}</button>
+            {err && <p className="alert">{err}</p>}
+          </>
+        )}
       </div>
     );
   }

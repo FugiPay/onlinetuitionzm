@@ -22,6 +22,7 @@ const userSchema = new mongoose.Schema(
     teacherStatus: { type: String, enum: ['pending_payment', 'pending_approval', 'active', 'rejected', 'suspended'] },
     ratingAvg: Number, // teachers: average across all their tuitions
     ratingCount: Number,
+    teacherFeeWaivedAt: Date, // an admin approved this teacher without the onboarding fee
     teacherReviewNote: { type: String, trim: true }, // reason shown to the teacher if rejected or suspended
     disabled: { type: Boolean, default: false },
     passwordChangedAt: Date, // sign-ins from before this moment stop working
