@@ -1,4 +1,4 @@
-const BASE = (import.meta.env.VITE_API_URL || '') + '/api';
+export const BASE = (import.meta.env.VITE_API_URL || '') + '/api';
 
 export const OFFLINE_MESSAGE = "We couldn't connect to onlinetuitionzm. This usually means the mobile data signal is weak. What you typed is still here, so please try again in a moment, or switch to Wi-Fi.";
 

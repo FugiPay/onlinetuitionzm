@@ -6,6 +6,12 @@ import { resetUrl } from './auth.js';
 import Tutorial from '../models/Tutorial.js';
 import Payment from '../models/Payment.js';
 import Enrollment from '../models/Enrollment.js';
+import AdminLog from '../models/AdminLog.js';
+import AuthToken from '../models/AuthToken.js';
+import Attempt from '../models/Attempt.js';
+import Attendance from '../models/Attendance.js';
+import Review from '../models/Review.js';
+import crypto from 'node:crypto';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { refundTransaction } from '../services/flutterwave.js';
 import { config } from '../config.js';
@@ -13,6 +19,15 @@ import { HttpError } from '../utils.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
+
+/** Records an admin action for the activity log. Never blocks the action itself. */
+export async function logAdmin(req, action, { type, id, summary } = {}) {
+  try {
+    await AdminLog.create({ admin: req.user._id, action, targetType: type, targetId: id, summary });
+  } catch (err) {
+    console.error('Admin log failed:', err.message);
+  }
+}
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const page = (req) => {
@@ -23,7 +38,7 @@ const page = (req) => {
 
 router.get('/stats', async (_req, res) => {
   const [roles, pendingTeachers, money, tutorials, activeEnrollments] = await Promise.all([
-    User.aggregate([{ $group: { _id: '$role', n: { $sum: 1 } } }]),
+    User.aggregate([{ $match: { deletedAt: null } }, { $group: { _id: '$role', n: { $sum: 1 } } }]),
     User.countDocuments({ role: 'teacher', teacherStatus: 'pending_approval' }),
     Payment.aggregate([
       { $match: { status: 'successful' } },
@@ -62,6 +77,11 @@ router.get('/users', async (req, res) => {
   const filter = {};
   if (role) filter.role = String(role);
   if (teacherStatus) filter.teacherStatus = String(teacherStatus);
+  const { status } = req.query;
+  if (status === 'suspended') Object.assign(filter, { disabled: true, deletedAt: null });
+  else if (status === 'deleted') filter.deletedAt = { $ne: null };
+  else if (status === 'unconfirmed') Object.assign(filter, { verificationRequired: true, emailVerifiedAt: null, deletedAt: null });
+  else if (status !== 'all') filter.deletedAt = null; // deleted accounts are hidden unless asked for
   if (q) {
     const rx = new RegExp(escapeRegex(String(q)), 'i');
     filter.$or = [{ name: rx }, { email: rx }, { phone: rx }];
@@ -88,20 +108,100 @@ router.patch('/teachers/:id/status', async (req, res) => {
   teacher.teacherStatus = status;
   teacher.teacherReviewNote = status === 'active' ? undefined : String(note || '').slice(0, 500);
   await teacher.save();
+  await logAdmin(req, `teacher.${status === 'active' ? 'approve' : status === 'rejected' ? 'reject' : 'suspend'}`, {
+    type: 'user', id: teacher._id,
+    summary: `${status === 'active' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Suspended'} teacher ${teacher.name}${teacher.teacherFeeWaivedAt && status === 'active' && req.body.waiveFee ? ' without the fee' : ''}${note ? `: ${String(note).slice(0, 120)}` : ''}`,
+  });
   // A teacher who is no longer active can't sell tutorials
   if (status !== 'active') await Tutorial.updateMany({ teacher: teacher._id }, { published: false });
   res.json({ user: teacher.toPublic() });
 });
 
-// Block or unblock any account (not your own)
+// Edit, suspend or unsuspend an account (not your own)
 router.patch('/users/:id', async (req, res) => {
   if (String(req.params.id) === String(req.user._id)) throw new HttpError(400, "You can't change your own account here");
   const user = await User.findById(req.params.id);
   if (!user) throw new HttpError(404, 'User not found');
-  if (typeof req.body.disabled === 'boolean') user.disabled = req.body.disabled;
-  if (req.body.emailVerified === true && !user.emailVerifiedAt) user.emailVerifiedAt = new Date();
+  if (user.deletedAt) throw new HttpError(409, 'This account has been deleted');
+  const changes = [];
+  if (typeof req.body.disabled === 'boolean' && req.body.disabled !== Boolean(user.disabled)) {
+    if (user.role === 'admin') throw new HttpError(400, "Admins can't be suspended here");
+    user.disabled = req.body.disabled;
+    user.disabledReason = req.body.disabled ? String(req.body.reason || '').trim().slice(0, 300) : undefined;
+    changes.push(req.body.disabled ? `suspended${user.disabledReason ? ` (${user.disabledReason})` : ''}` : 'unsuspended');
+    if (req.body.disabled && user.role === 'teacher') await Tutorial.updateMany({ teacher: user._id }, { published: false });
+  }
+  if (req.body.emailVerified === true && !user.emailVerifiedAt) { user.emailVerifiedAt = new Date(); changes.push('email marked confirmed'); }
+  for (const k of ['name', 'phone', 'gradeLevel', 'guardianName', 'guardianPhone']) {
+    if (typeof req.body[k] === 'string' && req.body[k].trim() !== (user[k] || '')) { user[k] = req.body[k].trim(); changes.push(`${k} changed`); }
+  }
+  if (typeof req.body.email === 'string') {
+    const email = req.body.email.trim().toLowerCase();
+    if (email && email !== user.email) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'That email address does not look right');
+      if (await User.exists({ email, _id: { $ne: user._id } })) throw new HttpError(409, 'Another account already uses that email');
+      user.email = email;
+      user.emailVerifiedAt = undefined; // the new address needs confirming
+      changes.push('email changed');
+    }
+  }
+  if (!changes.length) return res.json({ user: user.toPublic() });
   await user.save();
+  await logAdmin(req, 'user.update', { type: 'user', id: user._id, summary: `${user.name}: ${changes.join(', ')}` });
   res.json({ user: user.toPublic() });
+});
+
+// Everything about one account, for the admin's detail view
+router.get('/users/:id', async (req, res) => {
+  const user = await User.findById(req.params.id).populate('children', 'name email gradeLevel');
+  if (!user) throw new HttpError(404, 'User not found');
+  const [enrollments, payments, teaching, parents, attempts, attendance] = await Promise.all([
+    Enrollment.find({ student: user._id }).populate({ path: 'tutorial', select: 'title subject teacher', populate: { path: 'teacher', select: 'name' } }).sort({ createdAt: -1 }).limit(50),
+    Payment.find({ $or: [{ user: user._id }, { teacher: user._id }] }).populate('tutorial', 'title').populate('user', 'name').sort({ createdAt: -1 }).limit(50),
+    user.role === 'teacher' ? Tutorial.find({ teacher: user._id }).select('title subject gradeLevel published enrolledCount capacity price currency billing').sort({ createdAt: -1 }) : [],
+    user.role === 'student' ? User.find({ children: user._id }).select('name email phone') : [],
+    Attempt.countDocuments({ student: user._id }),
+    Attendance.countDocuments({ user: user._id }),
+  ]);
+  res.json({ user: user.toPublic(), enrollments, payments, teaching, parents, counts: { attempts, attendance } });
+});
+
+// Delete an account: personal details are removed and sign-in stops, but payment and class records stay
+// (needed for accounting and refunds). This cannot be undone.
+router.post('/users/:id/delete', async (req, res) => {
+  if (String(req.params.id) === String(req.user._id)) throw new HttpError(400, "You can't delete your own account");
+  const user = await User.findById(req.params.id);
+  if (!user) throw new HttpError(404, 'User not found');
+  if (user.role === 'admin') throw new HttpError(400, "Admin accounts can't be deleted here");
+  if (user.deletedAt) throw new HttpError(409, 'This account is already deleted');
+  if (String(req.body.confirmEmail || '').trim().toLowerCase() !== user.email) {
+    throw new HttpError(400, "Type the account's email address exactly to confirm");
+  }
+  user.name = 'Deleted user';
+  user.email = `deleted-${user._id}@deleted.invalid`;
+  user.password = crypto.randomBytes(32).toString('base64url');
+  user.disabled = true;
+  user.deletedAt = new Date();
+  for (const k of ['phone', 'guardianName', 'guardianPhone', 'bio', 'googleId', 'disabledReason', 'teacherReviewNote', 'parentLinkCode']) user[k] = undefined;
+  user.subjects = [];
+  user.children = [];
+  if (user.payout) user.payout = { method: user.payout.method };
+  await user.save();
+  await Promise.all([
+    AuthToken.deleteMany({ user: user._id }),
+    User.updateMany({ children: user._id }, { $pull: { children: user._id } }),
+    user.role === 'teacher' ? Tutorial.updateMany({ teacher: user._id }, { published: false }) : null,
+    Review.updateMany({ student: user._id }, { hidden: true }),
+  ]);
+  // Free their seats in classes they were still attending
+  const active = await Enrollment.find({ student: user._id, status: 'active' });
+  for (const e of active) {
+    e.status = 'cancelled';
+    await e.save();
+    await Tutorial.updateOne({ _id: e.tutorial, enrolledCount: { $gt: 0 } }, { $inc: { enrolledCount: -1 } });
+  }
+  await logAdmin(req, 'user.delete', { type: 'user', id: user._id, summary: `Deleted a ${user.role} account (ref ${String(user._id).slice(-6)})` }); // no name or email: they were deleted
+  res.json({ ok: true });
 });
 
 // Send the email-confirmation link again
@@ -110,6 +210,7 @@ router.post('/users/:id/resend-confirmation', async (req, res) => {
   if (!user) throw new HttpError(404, 'User not found');
   if (user.emailVerifiedAt) throw new HttpError(409, 'This email is already confirmed');
   await sendEmailCheck(user);
+  await logAdmin(req, 'user.resend_confirmation', { type: 'user', id: user._id, summary: `Sent the email confirmation again to ${user.email}` });
   res.json({ ok: true });
 });
 
@@ -121,6 +222,7 @@ router.post('/teachers/resend-confirmations', async (_req, res) => {
   for (const t of teachers) {
     try { await sendEmailCheck(t); sent++; } catch (err) { failed++; console.error('Confirmation email failed:', t.email, err.message); }
   }
+  await logAdmin(_req, 'teacher.resend_all', { summary: `Sent the email confirmation again to ${sent} teacher(s)${failed ? `, ${failed} failed` : ''}` });
   res.json({ sent, failed });
 });
 
@@ -129,6 +231,7 @@ router.post('/users/:id/reset-link', async (req, res) => {
   const user = await User.findById(req.params.id);
   if (!user) throw new HttpError(404, 'User not found');
   const token = await issueLinkToken(user._id, 'reset', 24 * 60);
+  await logAdmin(req, 'user.reset_link', { type: 'user', id: user._id, summary: `Made a password reset link for ${user.name}` });
   res.json({ url: resetUrl(token), expiresInHours: 24 });
 });
 
@@ -147,7 +250,24 @@ router.patch('/tutorials/:id', async (req, res) => {
   if (!t) throw new HttpError(404, 'Tuition not found');
   if (typeof req.body.published === 'boolean') t.published = req.body.published;
   await t.save();
+  await logAdmin(req, t.published ? 'tuition.show' : 'tuition.hide', { type: 'tuition', id: t._id, summary: `${t.published ? 'Showed' : 'Hid'} the tuition "${t.title}"` });
   res.json({ tutorial: t });
+});
+
+// Delete a tuition nobody has paid for or joined. Otherwise hide it, so records stay intact.
+router.delete('/tutorials/:id', async (req, res) => {
+  const t = await Tutorial.findById(req.params.id);
+  if (!t) throw new HttpError(404, 'Tuition not found');
+  const [paid, joined] = await Promise.all([
+    Payment.exists({ tutorial: t._id, status: { $in: ['successful', 'refunded'] } }),
+    Enrollment.exists({ tutorial: t._id, status: { $in: ['active', 'expired'] } }),
+  ]);
+  if (paid || joined) throw new HttpError(409, 'Students have joined or paid for this tuition, so it can only be hidden, not deleted');
+  await Enrollment.deleteMany({ tutorial: t._id });
+  await Payment.deleteMany({ tutorial: t._id, status: { $in: ['pending', 'failed'] } });
+  await t.deleteOne();
+  await logAdmin(req, 'tuition.delete', { type: 'tuition', id: t._id, summary: `Deleted the tuition "${t.title}"` });
+  res.json({ ok: true });
 });
 
 router.get('/payments', async (req, res) => {
@@ -193,6 +313,7 @@ router.post('/payments/:id/refund', async (req, res) => {
     throw err;
   }
   locked.status = 'refunded';
+  await logAdmin(req, 'payment.refund', { type: 'payment', id: locked._id, summary: `Refunded ${locked.currency} ${locked.amount}: ${reason}` });
   locked.refund.flwRefundId = String(result.id ?? '');
   locked.refund.flwStatus = result.status;
   await locked.save();
@@ -209,6 +330,88 @@ router.post('/payments/:id/refund', async (req, res) => {
     await Tutorial.updateMany({ teacher: locked.user }, { published: false });
   }
   res.json({ payment: locked });
+});
+
+// Charts and trends for the Overview tab
+router.get('/analytics', async (req, res) => {
+  const days = Math.min(365, Math.max(7, Number(req.query.days) || 30));
+  const since = new Date(Date.now() - days * 86400000);
+  const tz = config.timezone;
+  const day = (field) => ({ $dateToString: { format: '%Y-%m-%d', date: field, timezone: tz } });
+  const [signups, revenue, teacherStatus, topTuitions, subjects, attempts, attendance, newEnrollments, unconfirmed] = await Promise.all([
+    User.aggregate([
+      { $match: { createdAt: { $gte: since }, role: { $ne: 'admin' } } },
+      { $group: { _id: { d: day('$createdAt'), r: '$role' }, n: { $sum: 1 } } },
+    ]),
+    Payment.aggregate([
+      { $match: { status: 'successful', createdAt: { $gte: since } } },
+      { $group: { _id: day({ $ifNull: ['$paidAt', '$createdAt'] }), gross: { $sum: '$amount' }, platform: { $sum: { $ifNull: ['$platformAmount', '$amount'] } }, n: { $sum: 1 } } },
+    ]),
+    User.aggregate([{ $match: { role: 'teacher', deletedAt: null } }, { $group: { _id: '$teacherStatus', n: { $sum: 1 } } }]),
+    Tutorial.find({ published: true }).sort({ enrolledCount: -1 }).limit(5).select('title subject enrolledCount capacity').populate('teacher', 'name'),
+    Tutorial.aggregate([{ $match: { published: true } }, { $group: { _id: '$subject', tuitions: { $sum: 1 }, students: { $sum: '$enrolledCount' } } }, { $sort: { students: -1, tuitions: -1 } }, { $limit: 8 }]),
+    Attempt.countDocuments({ createdAt: { $gte: since } }),
+    Attendance.countDocuments({ createdAt: { $gte: since } }),
+    Enrollment.countDocuments({ createdAt: { $gte: since }, status: { $in: ['active', 'expired', 'cancelled'] } }),
+    User.countDocuments({ verificationRequired: true, emailVerifiedAt: null, deletedAt: null }),
+  ]);
+  // One row per day, oldest first, with zeros for quiet days
+  const series = [];
+  const fmtDay = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+  for (let i = days - 1; i >= 0; i--) {
+    const d = fmtDay.format(new Date(Date.now() - i * 86400000));
+    series.push({ date: d, student: 0, parent: 0, teacher: 0, signups: 0, revenue: 0, earnings: 0, payments: 0 });
+  }
+  const byDate = Object.fromEntries(series.map((r) => [r.date, r]));
+  for (const s of signups) { const r = byDate[s._id.d]; if (r) { r[s._id.r] = s.n; r.signups += s.n; } }
+  for (const p of revenue) { const r = byDate[p._id]; if (r) { r.revenue = p.gross; r.earnings = p.platform; r.payments = p.n; } }
+  res.json({
+    days,
+    currency: config.currency,
+    series,
+    totals: {
+      signups: series.reduce((n, r) => n + r.signups, 0),
+      revenue: series.reduce((n, r) => n + r.revenue, 0),
+      earnings: series.reduce((n, r) => n + r.earnings, 0),
+      newEnrollments, attempts, attendance, unconfirmed,
+    },
+    teacherStatus: Object.fromEntries(teacherStatus.map((t) => [t._id || 'unknown', t.n])),
+    topTuitions,
+    subjects: subjects.map((s) => ({ subject: s._id || 'Other', tuitions: s.tuitions, students: s.students })),
+  });
+});
+
+router.get('/log', async (req, res) => {
+  const { limit, skip } = page(req);
+  const [entries, total] = await Promise.all([
+    AdminLog.find().populate('admin', 'name').sort({ createdAt: -1 }).skip(skip).limit(limit),
+    AdminLog.countDocuments(),
+  ]);
+  res.json({ total, entries });
+});
+
+// CSV downloads for spreadsheets
+const csvCell = (v) => {
+  let s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
+  if (/^[=+\-@]/.test(s)) s = `'${s}`; // stop spreadsheet formulas
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const sendCsv = (res, name, header, rows) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+  res.send([header, ...rows].map((r) => r.map(csvCell).join(',')).join('\n'));
+};
+router.get('/export/users.csv', async (_req, res) => {
+  const users = await User.find({ deletedAt: null }).sort({ createdAt: -1 }).limit(20000);
+  sendCsv(res, 'onlinetuitionzm-users.csv',
+    ['Name', 'Email', 'Phone', 'Role', 'Grade', 'Teacher status', 'Email confirmed', 'Suspended', 'Joined'],
+    users.map((u) => [u.name, u.email, u.phone, u.role, u.gradeLevel, u.teacherStatus, u.emailVerifiedAt ? 'yes' : 'no', u.disabled ? 'yes' : 'no', u.createdAt]));
+});
+router.get('/export/payments.csv', async (_req, res) => {
+  const payments = await Payment.find().populate('user', 'name email').populate('tutorial', 'title').populate('teacher', 'name').sort({ createdAt: -1 }).limit(50000);
+  sendCsv(res, 'onlinetuitionzm-payments.csv',
+    ['Date', 'Payer', 'Payer email', 'Purpose', 'Tuition', 'Teacher', 'Amount', 'Currency', 'Teacher share', 'Platform share', 'Status', 'Reference'],
+    payments.map((p) => [p.paidAt || p.createdAt, p.user?.name, p.user?.email, p.purpose, p.tutorial?.title, p.teacher?.name, p.amount, p.currency, p.teacherAmount, p.platformAmount, p.status, p.txRef]));
 });
 
 export default router;
