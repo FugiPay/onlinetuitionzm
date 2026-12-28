@@ -36,7 +36,7 @@ router.use(async (req, _res, next) => {
 
 const opLog = (action, { id, summary }) => AdminLog.create({ actor: 'Operator', action, targetType: id ? 'user' : undefined, targetId: id, summary }).catch((e) => console.error('Operator log failed:', e.message));
 
-const TEACHER_STAGES = ['email_unconfirmed', 'fee_unpaid', 'documents_missing', 'ready_for_review', 'approved_no_payout', 'approved_no_tuition', 'active', 'rejected', 'suspended', 'blocked'];
+const TEACHER_STAGES = ['email_unconfirmed', 'documents_missing', 'ready_for_review', 'approved_fee_unpaid', 'approved_no_payout', 'approved_no_tuition', 'active', 'rejected', 'suspended', 'blocked'];
 
 // New sign-ups per day (Lusaka time) by role, from ?since=YYYY-MM-DD (default: 14 days ago, at most 180 days)
 async function signupsByDay(sinceParam) {
@@ -84,6 +84,8 @@ router.get('/summary', async (req, res) => {
         lastReminder: s.lastReminder ? { template: s.lastReminder.template, daysAgo: days(s.lastReminder.at) } : null,
         remindersByTemplate: s.remindersByTemplate,
         source: s.t.signupSource || null,
+        feePayment: s.feePayment,
+        feeWaived: s.feeWaived,
       });
     }
   }

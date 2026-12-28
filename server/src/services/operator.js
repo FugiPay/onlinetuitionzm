@@ -4,6 +4,7 @@ import User from '../models/User.js';
 import Tutorial from '../models/Tutorial.js';
 import TeacherDocument from '../models/TeacherDocument.js';
 import Enrollment from '../models/Enrollment.js';
+import Payment from '../models/Payment.js';
 import OperatorReminder from '../models/OperatorReminder.js';
 import { sendEmail, simpleEmail } from './email.js';
 import { sendEmailCheck } from './verification.js';
@@ -18,13 +19,19 @@ const days = (d) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / DAY) 
 
 /** Where each teacher is in joining. Returns one entry per teacher, keyed by id. */
 export async function teacherStages() {
-  const teachers = await User.find({ role: 'teacher', deletedAt: null }).select('name teacherStatus verificationRequired emailVerifiedAt payout.subaccountId teacherChecks disabled createdAt updatedAt emailReminders signupSource').lean();
+  const teachers = await User.find({ role: 'teacher', deletedAt: null }).select('name teacherFeeWaivedAt teacherStatus verificationRequired emailVerifiedAt payout.subaccountId teacherChecks disabled createdAt updatedAt emailReminders signupSource').lean();
   const ids = teachers.map((t) => t._id);
-  const [docs, tuitions, reminders] = await Promise.all([
+  const [docs, tuitions, reminders, fees] = await Promise.all([
     TeacherDocument.aggregate([{ $match: { teacher: { $in: ids } } }, { $group: { _id: '$teacher', kinds: { $addToSet: '$kind' } } }]),
     Tutorial.aggregate([{ $match: { teacher: { $in: ids } } }, { $group: { _id: '$teacher', n: { $sum: 1 } } }]),
     OperatorReminder.aggregate([{ $match: { user: { $in: ids } } }, { $sort: { createdAt: 1 } }, { $group: { _id: '$user', last: { $last: '$createdAt' }, lastTemplate: { $last: '$template' }, list: { $push: '$template' } } }]),
+    Payment.aggregate([
+      { $match: { user: { $in: ids }, purpose: 'teacher_onboarding' } },
+      { $sort: { createdAt: 1 } },
+      { $group: { _id: '$user', attempts: { $sum: 1 }, first: { $first: '$createdAt' }, last: { $last: '$createdAt' }, lastStatus: { $last: '$status' }, lastError: { $last: '$error.message' }, paid: { $max: { $cond: [{ $eq: ['$status', 'successful'] }, 1, 0] } } } },
+    ]),
   ]);
+  const feeOf = new Map(fees.map((d) => [String(d._id), d]));
   const kindsOf = new Map(docs.map((d) => [String(d._id), d.kinds]));
   const tuitionsOf = new Map(tuitions.map((d) => [String(d._id), d.n]));
   const remOf = new Map(reminders.map((d) => [String(d._id), d]));
@@ -37,13 +44,18 @@ export async function teacherStages() {
     if (t.disabled) stage = 'blocked';
     else if (t.teacherStatus === 'rejected') stage = 'rejected';
     else if (t.teacherStatus === 'suspended') stage = 'suspended';
-    else if (t.teacherStatus === 'pending_payment') stage = t.verificationRequired && !t.emailVerifiedAt ? 'email_unconfirmed' : 'fee_unpaid';
-    else if (t.teacherStatus === 'pending_approval') stage = docsComplete ? 'ready_for_review' : 'documents_missing';
+    else if (['pending_approval', 'pending_payment'].includes(t.teacherStatus)) {
+      stage = t.verificationRequired && !t.emailVerifiedAt ? 'email_unconfirmed' : docsComplete ? 'ready_for_review' : 'documents_missing';
+    } else if (t.teacherStatus === 'awaiting_fee') stage = 'approved_fee_unpaid';
     else if (!t.payout?.subaccountId) stage = 'approved_no_payout';
     else if (!tuitionsOf.get(String(t._id))) stage = 'approved_no_tuition';
     else stage = 'active';
     const r = remOf.get(String(t._id));
+    const f = feeOf.get(String(t._id));
     return {
+      // Onboarding-fee checkouts: started, abandoned (pending), failed or paid. A "pending" one older than a day was almost always abandoned.
+      feePayment: f ? { attempts: f.attempts, firstStartedAt: f.first, lastStartedAt: f.last, lastStatus: f.lastStatus, lastError: f.lastError || null, paid: Boolean(f.paid) } : null,
+      feeWaived: Boolean(t.teacherFeeWaivedAt),
       t, stage, docsComplete, checksDone,
       // Approved before the checks began, and hasn't sent documents yet
       olderApprovedMissingDocs: t.teacherStatus === 'active' && !checksDone && !docsComplete,
@@ -79,28 +91,28 @@ export const TEMPLATES = {
       text: `The site's standard email-confirmation message to ${first(user)}, with a fresh 48-hour link. Same wording as at sign-up.`,
     }),
   },
-  fee_unpaid: {
-    label: 'Pay the onboarding fee',
-    fits: (s) => s.stage === 'fee_unpaid',
-    subject: "You're one step from teaching on onlinetuitionzm",
-    mail: (user) => simpleEmail({
-      name: first(user),
-      intro: "Thanks for signing up to teach on onlinetuitionzm. The next step is the one-off onboarding fee. After that, our team checks your NRC and a qualification or proof of experience, and has a short call with you. If we don't approve you, we refund the fee in full.",
-      buttonText: 'Continue my application',
-      url: url('/dashboard'),
-      outro: `Questions? Reply to this email or write to ${config.contact.email}.`,
-    }),
-  },
   documents_missing: {
     label: 'Upload your documents',
     fits: (s) => s.stage === 'documents_missing' || s.olderApprovedMissingDocs,
     subject: 'Please upload your documents to onlinetuitionzm',
     mail: (user) => simpleEmail({
       name: first(user),
-      intro: 'We check every teacher before they teach on onlinetuitionzm. Please upload a photo of your NRC and a qualification or proof of teaching experience from your teacher space. Only our team can see them, and they are deleted 90 days after our decision.',
+      intro: 'We check every teacher before they teach on onlinetuitionzm. Please upload a photo of your NRC and a qualification or proof of teaching experience from your teacher space. Then our team has a short call with you, and you pay the onboarding fee only once you are approved. Only our team can see your documents, and they are deleted 90 days after our decision.',
       buttonText: 'Upload my documents',
       url: url('/dashboard'),
       outro: `Questions? Reply to this email or write to ${config.contact.email}.`,
+    }),
+  },
+  approved_fee_unpaid: {
+    label: 'Pay the fee to start teaching',
+    fits: (s) => s.stage === 'approved_fee_unpaid',
+    subject: "You're approved: one last step to teach on onlinetuitionzm",
+    mail: (user) => simpleEmail({
+      name: first(user),
+      intro: `Your application to teach on onlinetuitionzm is approved. The last step is the one-off onboarding fee of ${config.currency} ${config.teacherOnboardingFee}, by mobile money or card. As soon as it's paid, you can create tuitions and take students.`,
+      buttonText: 'Pay the fee and get started',
+      url: url('/dashboard'),
+      outro: `If the payment didn't go through, or you have questions, reply to this email or write to ${config.contact.email}.`,
     }),
   },
   approved_no_payout: {

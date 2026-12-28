@@ -11,7 +11,9 @@ const router = Router();
 
 // Teacher pays the one-off onboarding fee
 router.post('/teacher-onboarding', requireAuth, requireRole('teacher'), async (req, res) => {
-  if (req.user.teacherStatus !== 'pending_payment') throw new HttpError(409, 'Your onboarding fee is already paid');
+  if (req.user.teacherStatus !== 'awaiting_fee') {
+    throw new HttpError(409, req.user.teacherStatus === 'active' ? 'Your onboarding fee is already paid' : 'The onboarding fee is paid after your application is approved');
+  }
   requireVerifiedEmail(req.user);
   const payment = await Payment.create({
     user: req.user._id,
@@ -20,15 +22,23 @@ router.post('/teacher-onboarding', requireAuth, requireRole('teacher'), async (r
     currency: config.currency,
     txRef: newTxRef('tch'),
   });
-  const link = await createCheckout({
-    txRef: payment.txRef,
-    amount: payment.amount,
-    currency: payment.currency,
-    customer: req.user,
-    title: 'onlinetuitionzm teacher onboarding',
-    description: 'One-off fee to start hosting tuitions',
-    meta: { purpose: 'teacher_onboarding' },
-  });
+  let link;
+  try {
+    link = await createCheckout({
+      txRef: payment.txRef,
+      amount: payment.amount,
+      currency: payment.currency,
+      customer: req.user,
+      title: 'onlinetuitionzm teacher onboarding',
+      description: 'One-off fee to start hosting tuitions',
+      meta: { purpose: 'teacher_onboarding' },
+    });
+  } catch (err) {
+    // Keep Flutterwave's reason on the record so an admin can see why it failed
+    await Payment.updateOne({ _id: payment._id }, { status: 'failed', error: { message: String(err.message || err).slice(0, 500), at: new Date() } });
+    console.error('Checkout failed:', err.message);
+    throw new HttpError(502, "We couldn't open the payment page just now. Please try again in a few minutes, or message us if it keeps happening.");
+  }
   res.json({ checkoutUrl: link });
 });
 

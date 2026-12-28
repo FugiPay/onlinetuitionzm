@@ -155,7 +155,7 @@ function OperatorSwitch() {
   );
 }
 
-const TEACHER_FUNNEL = [['pending_payment', 'Signed up, not paid'], ['pending_approval', 'Paid, waiting for approval'], ['active', 'Approved'], ['rejected', 'Rejected'], ['suspended', 'Suspended']];
+const TEACHER_FUNNEL = [['pending_approval', 'Applying (documents and checks)'], ['awaiting_fee', 'Approved, fee not paid yet'], ['active', 'Active'], ['rejected', 'Rejected'], ['suspended', 'Suspended']];
 
 function Analytics() {
   const [days, setDays] = useState(30);
@@ -211,7 +211,7 @@ function Analytics() {
 }
 
 const STATUS_LABEL = {
-  pending_payment: 'Unpaid', pending_approval: 'Waiting for approval', active: 'Approved', rejected: 'Rejected', suspended: 'Suspended',
+  pending_approval: 'Applying', awaiting_fee: 'Approved, fee due', active: 'Active', rejected: 'Rejected', suspended: 'Suspended', pending_payment: 'Applying',
 };
 
 function Teachers() {
@@ -231,7 +231,7 @@ function Teachers() {
     setErr('');
     try {
       const r = await api(`/admin/teachers/${id}/status`, { method: 'PATCH', body: { status: next, note } });
-      setNote(`${r.user.name} is ${next === 'active' ? 'approved' : next}. ${r.emailed ? `We emailed them at ${r.user.email}.` : 'The email to them could not be sent; you can send it again from their row.'}`);
+      setNote(`${r.user.name} is ${next === 'active' ? (r.user.teacherStatus === 'awaiting_fee' ? 'approved; they pay the onboarding fee next, then they are active' : 'approved') : next}. ${r.emailed ? `We emailed them at ${r.user.email}.` : 'The email to them could not be sent; you can send it again from their row.'}`);
       reload();
     } catch (e) {
       setErr(e.message);
@@ -286,9 +286,9 @@ function Teachers() {
               <div className="small">Checks: {checksDone(t) ? <b className="ok-text">✓ all 3 done</b> : <b className="warn-text">{checksCount(t)} of 3 done{t.teacherStatus === 'active' ? ' (approved before checks began)' : ''}</b>}</div>
               <div className="muted small">
                 Email: {t.emailVerifiedAt ? 'confirmed' : t.verificationRequired ? <b className="warn-text">not confirmed</b> : 'not needed (older account)'}
-                {' · '}Payout: {t.payout?.subaccountId ? `${t.payout.bankName} ending ${t.payout.accountLast4}` : t.teacherStatus === 'active' ? 'not set yet' : 'set after paying'}
+                {' · '}Payout: {t.payout?.subaccountId ? `${t.payout.bankName} ending ${t.payout.accountLast4}` : t.teacherStatus === 'active' ? 'not set yet' : 'not set'}
                 {t.teacherFeeWaivedAt && ' · Fee waived'}
-                {t.teacherStatus === 'active' && <> · Approval email: {t.teacherApprovalEmailAt ? `sent ${new Date(t.teacherApprovalEmailAt).toLocaleDateString()}` : <b className="warn-text">not sent</b>}</>}
+                {['active', 'awaiting_fee'].includes(t.teacherStatus) && <> · Approval email: {t.teacherApprovalEmailAt ? `sent ${new Date(t.teacherApprovalEmailAt).toLocaleDateString()}` : <b className="warn-text">not sent</b>}</>}
               </div>
             </div>
             {!t.emailVerifiedAt && t.verificationRequired && (
@@ -297,18 +297,18 @@ function Teachers() {
                 <button className="btn btn-ghost btn-sm" onClick={() => confirmEmail(t)}>Mark email confirmed</button>
               </>
             )}
-            {t.teacherStatus === 'pending_payment' && (
+            {['pending_approval', 'awaiting_fee', 'pending_payment'].includes(t.teacherStatus) && (
               <button className="btn btn-outline btn-sm" onClick={() => waive(t)}>Approve without fee</button>
             )}
             <button className="btn btn-outline btn-sm" onClick={() => setOpen(open?.id === t._id && open.mode === 'review' ? null : { id: t._id, mode: 'review' })}>Review documents</button>
             {!t.disabled && <MessageButton user={t} />}
-            {t.teacherStatus === 'active' && (
+            {['active', 'awaiting_fee'].includes(t.teacherStatus) && (
               <button className="btn btn-ghost btn-sm" onClick={() => act(`/admin/teachers/${t._id}/approval-email`, `Approval email sent to ${t.email}.`)}>{t.teacherApprovalEmailAt ? 'Send approval email again' : 'Send approval email'}</button>
             )}
-            {t.teacherStatus !== 'active' && t.teacherStatus !== 'pending_payment' && (
+            {!['active', 'awaiting_fee'].includes(t.teacherStatus) && (
               <button className="btn btn-primary btn-sm" onClick={() => setTeacher(t._id, 'active', t)}>Approve</button>
             )}
-            {t.teacherStatus === 'pending_approval' && (
+            {['pending_approval', 'awaiting_fee'].includes(t.teacherStatus) && (
               <button className="btn btn-ghost btn-sm" onClick={() => setOpen({ id: t._id, mode: 'reject' })}>Reject</button>
             )}
             {t.teacherStatus === 'active' && (
@@ -418,7 +418,7 @@ function TeacherReview({ teacher, mode, onMode, onClose, onDone, onSaved }) {
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMode('review')}>Cancel</button>
         </form>
       ) : (
-        teacher.teacherStatus === 'pending_approval' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMode('reject')}>Reject…</button>
+        ['pending_approval', 'awaiting_fee'].includes(teacher.teacherStatus) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMode('reject')}>Reject…</button>
       )}
       {err && <p className="alert">{err}</p>}
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
@@ -683,6 +683,7 @@ function Payments() {
               <td>
                 <span className={`status ${p.status}`}>{p.status}</span>
                 {p.refund?.reason && <div className="muted small">{p.refund.reason}</div>}
+                {p.error?.message && <div className="small warn-text">{p.error.message}</div>}
               </td>
               <td>{p.status === 'successful' && (
                 <button className="btn btn-ghost btn-sm" disabled={busyId === p._id} onClick={() => refund(p)}>{busyId === p._id ? 'Refunding…' : 'Refund'}</button>

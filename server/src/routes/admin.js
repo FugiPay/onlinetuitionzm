@@ -106,10 +106,14 @@ router.patch('/teachers/:id/status', async (req, res) => {
   if (!['active', 'rejected', 'suspended'].includes(status)) throw new HttpError(400, 'Invalid status');
   const teacher = await User.findOne({ _id: req.params.id, role: 'teacher' });
   if (!teacher) throw new HttpError(404, 'Teacher not found');
-  if (teacher.teacherStatus === 'pending_payment' && status === 'active') {
+  // Approving: since 1.26 the fee comes after approval. Teachers who already paid (old order) or whose fee is
+  // waived go straight to active; everyone else is approved with the fee still to pay (awaiting_fee).
+  let next = status;
+  if (status === 'active') {
     // An admin may let a teacher in without the fee (waiveFee), e.g. early or invited teachers
-    if (req.body.waiveFee !== true) throw new HttpError(409, 'This teacher has not paid the onboarding fee yet');
-    teacher.teacherFeeWaivedAt = new Date();
+    if (req.body.waiveFee === true && teacher.teacherStatus !== 'active') teacher.teacherFeeWaivedAt = new Date();
+    const paid = teacher.teacherFeeWaivedAt || (await Payment.exists({ user: teacher._id, purpose: 'teacher_onboarding', status: 'successful' }));
+    if (!paid) next = 'awaiting_fee';
   }
   // Rejecting can refund the onboarding fee. Refund first: if Flutterwave refuses, nothing changes.
   let refunded = null;
@@ -118,7 +122,7 @@ router.patch('/teachers/:id/status', async (req, res) => {
     if (!fee) throw new HttpError(409, teacher.teacherFeeWaivedAt ? 'This teacher\'s fee was waived, so there is nothing to refund' : 'There is no paid onboarding fee to refund');
     refunded = await refundPayment(req, fee, `Teacher application not approved${note ? `: ${String(note).slice(0, 200)}` : ''}`, { keepTeacherStatus: true });
   }
-  teacher.teacherStatus = status;
+  teacher.teacherStatus = next;
   teacher.teacherReviewNote = status === 'active' ? undefined : String(note || '').slice(0, 500);
   await teacher.save();
   // Verification documents are kept for a while after the decision, then deleted automatically
@@ -127,8 +131,9 @@ router.patch('/teachers/:id/status', async (req, res) => {
   }
   await logAdmin(req, `teacher.${status === 'active' ? 'approve' : status === 'rejected' ? 'reject' : 'suspend'}`, {
     type: 'user', id: teacher._id,
-    summary: `${status === 'active' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Suspended'} teacher ${teacher.name}${teacher.teacherFeeWaivedAt && status === 'active' && req.body.waiveFee ? ' without the fee' : ''}${note ? `: ${String(note).slice(0, 120)}` : ''}`,
+    summary: `${status === 'active' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Suspended'} teacher ${teacher.name}${status === 'active' ? (req.body.waiveFee ? ' without the fee' : next === 'awaiting_fee' ? ' (fee still to pay)' : '') : ''}${note ? `: ${String(note).slice(0, 120)}` : ''}`,
   });
+
   // A teacher who is no longer active can't sell tutorials
   if (status !== 'active') await Tutorial.updateMany({ teacher: teacher._id }, { published: false });
   // Tell them. A failed email never undoes the decision; the admin can send it again.
@@ -250,7 +255,7 @@ router.post('/users/:id/delete', async (req, res) => {
 
 // Send (or resend) the "you're approved" email to one teacher
 router.post('/teachers/:id/approval-email', async (req, res) => {
-  const teacher = await User.findOne({ _id: req.params.id, role: 'teacher', teacherStatus: 'active', deletedAt: null });
+  const teacher = await User.findOne({ _id: req.params.id, role: 'teacher', teacherStatus: { $in: ['active', 'awaiting_fee'] }, deletedAt: null });
   if (!teacher) throw new HttpError(404, 'Only approved teachers can get this email');
   await sendTeacherApproved(teacher);
   await logAdmin(req, 'teacher.approval_email', { type: 'user', id: teacher._id, summary: `Sent the approval email to ${teacher.name}` });
@@ -388,7 +393,8 @@ export async function refundPayment(req, payment, reason, { keepTeacherStatus = 
     );
     if (enr) await Tutorial.updateOne({ _id: enr.tutorial, enrolledCount: { $gt: 0 } }, { $inc: { enrolledCount: -1 } });
   } else if (locked.purpose === 'teacher_onboarding' && !keepTeacherStatus) {
-    await User.updateOne({ _id: locked.user }, { teacherStatus: 'pending_payment' });
+    // Refunded but still approved: they pay again before teaching (unless an admin waives it)
+    await User.updateOne({ _id: locked.user, teacherStatus: 'active', teacherFeeWaivedAt: null }, { teacherStatus: 'awaiting_fee' });
     await Tutorial.updateMany({ teacher: locked.user }, { published: false });
   }
   return locked;

@@ -227,6 +227,7 @@ legend { font-weight: 800; padding: 0 .4rem; }
 @media (max-width: 900px) { .stats-4 { grid-template-columns: 1fr 1fr; } }
 .status.refunded { background: var(--lilac); }
 .st-pending_approval, .st-pending_payment { background: var(--sunsoft); }
+.st-awaiting_fee { background: #dbeafe; }
 .st-active { background: var(--leaf); color: var(--primary-dark); }
 .st-rejected, .st-suspended { background: var(--coralsoft); color: #9a3412; }
 .list-row .status { margin-left: .4rem; }
@@ -639,3 +640,9 @@ a.bubble:hover, a.bubble:focus-visible { box-shadow: 0 0 0 3px var(--sun), var(-
 .needs-row { display: flex; align-items: center; gap: .8rem; padding: .5rem 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .count-badge { display: inline-block; min-width: 1.4rem; padding: 0 .4rem; border-radius: 999px; background: #b42318; color: #fff; font-size: .8rem; text-align: center; vertical-align: middle; }
 .operator-card { margin-top: 1.5rem; }
+
+/* Teacher application steps (1.26) */
+.activate .steps-list { max-width: 44rem; }
+.steps-list li.done { color: #15803d; }
+.steps-list .step-body { margin-top: .4rem; color: var(--ink-2); font-size: .95rem; }
+.steps-list .step-body .teacher-docs { margin: .4rem 0 0; }

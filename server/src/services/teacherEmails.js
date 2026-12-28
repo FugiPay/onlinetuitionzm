@@ -5,7 +5,18 @@ const first = (u) => u.name.split(' ')[0];
 
 /** "You're approved" email with the next steps. Records when it was sent. */
 export async function sendTeacherApproved(teacher) {
-  const mail = simpleEmail({
+  const mail = teacher.teacherStatus === 'awaiting_fee' ? simpleEmail({
+    name: first(teacher),
+    intro: `Great news: your application to teach on onlinetuitionzm is approved. There's one last step: pay the one-off onboarding fee of ${config.currency} ${config.teacherOnboardingFee}. As soon as it's paid, your teacher account is active.`,
+    steps: [
+      `Open your teacher space and press "Pay onboarding fee" (${config.currency} ${config.teacherOnboardingFee}, mobile money or card).`,
+      'Add your payout account (mobile money or bank) under My space → Payouts & earnings, so student payments reach you.',
+      'Create your first tuition: subject and grade, weekly class times, price, and your Zoom, Google Meet or Teams link.',
+    ],
+    buttonText: 'Pay the fee and get started',
+    url: `${config.clientUrl}/dashboard`,
+    outro: `Questions? Just reply to this email or write to ${config.contact.email}. Welcome to onlinetuitionzm!`,
+  }) : simpleEmail({
     name: first(teacher),
     intro: "Great news: your onlinetuitionzm teacher account is approved, and you can start teaching. Here's how to get your first class going:",
     steps: [
@@ -17,7 +28,7 @@ export async function sendTeacherApproved(teacher) {
     url: `${config.clientUrl}/dashboard`,
     outro: `Questions? Just reply to this email or write to ${config.contact.email}. Welcome to onlinetuitionzm!`,
   });
-  await sendEmail({ to: teacher.email, subject: "You're approved to teach on onlinetuitionzm", ...mail });
+  await sendEmail({ to: teacher.email, subject: teacher.teacherStatus === 'awaiting_fee' ? "You're approved: one last step to teach on onlinetuitionzm" : "You're approved to teach on onlinetuitionzm", ...mail });
   teacher.teacherApprovalEmailAt = new Date();
   await teacher.save();
 }

@@ -132,6 +132,7 @@ function TeacherHome() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [openId, setOpenId] = useState(null);
+  const [docsDone, setDocsDone] = useState(false);
 
   async function payFee() {
     setBusy(true);
@@ -145,18 +146,6 @@ function TeacherHome() {
     }
   }
 
-  if (user.teacherStatus === 'pending_approval') {
-    return (
-      <div className="activate card">
-        <div className="big-emoji">⏳</div>
-        <h2>Thanks! Your application is being reviewed</h2>
-        <p>Your onboarding fee is paid. Before approving a teacher we check their NRC and a qualification or proof of experience, and have a short phone call with them. You'll be able to create tuitions as soon as you're approved.</p>
-        <TeacherDocs />
-        <p className="muted small">We'll call you on the phone number on your account. Meanwhile, add your payout account so you're ready to get paid.</p>
-        <Link className="btn btn-outline" to="/dashboard/payouts">Set up payouts</Link>
-      </div>
-    );
-  }
   if (user.teacherStatus === 'rejected' || user.teacherStatus === 'suspended') {
     return (
       <div className="activate card">
@@ -167,27 +156,48 @@ function TeacherHome() {
     );
   }
   if (user.teacherStatus !== 'active') {
+    // Since 1.26: confirm email -> documents -> check and call -> approval -> fee -> teach
+    const approved = user.teacherStatus === 'awaiting_fee';
+    const emailDone = !(checks.email && user.verificationRequired && !user.emailVerifiedAt);
+    const steps = [
+      ['email', 'Confirm your email address', emailDone || approved,
+        <>We sent a link to <b>{user.email}</b>. Can't find it? Check your spam folder, or press <b>Send it again</b> in the yellow notice above. Already clicked it? <button type="button" className="linklike" onClick={() => window.location.reload()}>Refresh this page</button>.</>],
+      ['docs', 'Upload your NRC and a qualification or proof of experience', docsDone || approved, <TeacherDocs compact onStatus={setDocsDone} />],
+      ['review', 'Our team checks your documents and has a short call with you', approved,
+        <>We'll call you on <b>{user.phone || 'the phone number on your account'}</b>{user.phone ? '' : <> (<Link to="/dashboard/settings">add one in Settings</Link>)</>}. This usually takes a few days.</>],
+      ['fee', `Once approved, pay the one-off onboarding fee${fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''}`, false,
+        <>
+          <button className="btn btn-sun btn-lg" disabled={busy} onClick={payFee}>{busy ? 'Opening checkout…' : 'Pay onboarding fee'}</button>
+          {err && <p className="alert">{err}</p>}
+          <p className="muted small">Mobile money or card. If you can't pay or it doesn't go through, message us from Messages.</p>
+        </>],
+      ['teach', 'Create your tuitions and take students', false, null],
+    ];
+    const now = steps.findIndex((x) => !x[2]);
     return (
       <div className="activate card">
-        <h2>Activate your teacher account</h2>
-        {checks.email && user.verificationRequired && !user.emailVerifiedAt ? (
+        {approved ? (
           <>
-            <ol className="steps-list">
-              <li className="now"><b>Confirm your email address.</b> We sent a link to <b>{user.email}</b>. Can't find it? Check your spam folder, or press <b>Send it again</b> in the yellow notice above.</li>
-              <li><b>Pay the one-off onboarding fee</b>{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''}. The button appears here once your email is confirmed.</li>
-              <li><b>Our team reviews your application:</b> your NRC, a qualification or proof of experience, and a short phone call. Then you can create tuitions. If we don't approve you, we refund the fee in full.</li>
-            </ol>
-            <p className="muted small">Already clicked the link? <button type="button" className="linklike" onClick={() => window.location.reload()}>Refresh this page</button>. Wrong email address? Contact us and we'll fix it.</p>
+            <div className="big-emoji">🎉</div>
+            <h2>You're approved! One last step</h2>
+            <p>Pay the one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} and your teacher account is active straight away.</p>
           </>
         ) : (
           <>
-            <p>Pay the one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''}. Our team then checks your NRC and a qualification or proof of experience, and has a short phone call with you. If we don't approve you, we refund the fee in full.</p>
-            <button className="btn btn-sun btn-lg" disabled={busy} onClick={payFee}>{busy ? 'Opening checkout…' : 'Pay onboarding fee'}</button>
-            {err && <p className="alert">{err}</p>}
-            <p className="muted small">You can upload your documents now, or after paying.</p>
-            <TeacherDocs compact />
+            <h2>Your application to teach</h2>
+            <p>Before approving a teacher we check their NRC and a qualification or proof of experience, and have a short phone call with them. You pay the onboarding fee only after you're approved.</p>
           </>
         )}
+        <ol className="steps-list">
+          {steps.map(([key, title, done, body], i) => (
+            <li key={key} className={done ? 'done' : i === now ? 'now' : ''}>
+              <b>{done ? '✓ ' : ''}{title}</b>
+              {/* Documents stay visible after upload so teachers can add or remove files */}
+              {(i === now || (key === 'docs' && !approved)) && body && <div className="step-body">{body}</div>}
+            </li>
+          ))}
+        </ol>
+        {!approved && <p className="muted small">Meanwhile you can <Link to="/dashboard/payouts">set up your payout account</Link>, so you're ready to get paid.</p>}
       </div>
     );
   }

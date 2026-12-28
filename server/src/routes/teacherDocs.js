@@ -26,7 +26,7 @@ router.post('/mine', requireRole('teacher'), express.raw({ type: () => true, lim
   const c = req.user.teacherChecks || {};
   const checksDone = c.nrc && c.qualification && c.call;
   // Applicants upload; teachers approved before the checks began can upload until their checks are done
-  const open = ['pending_payment', 'pending_approval'].includes(req.user.teacherStatus) || (req.user.teacherStatus === 'active' && !checksDone);
+  const open = ['pending_payment', 'pending_approval', 'awaiting_fee'].includes(req.user.teacherStatus) || (req.user.teacherStatus === 'active' && !checksDone);
   if (!open) throw new HttpError(409, req.user.teacherStatus === 'active' ? 'Your checks are complete. Contact us if you need to send another document.' : 'Your application has been decided. Contact us if you need to send another document.');
   const kind = String(req.query.kind || '');
   if (!DOC_KINDS[kind]) throw new HttpError(400, 'Choose what kind of document this is');

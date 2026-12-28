@@ -21,7 +21,7 @@ export default function Pricing() {
         <div className="card price-card">
           <h3>🍎 Teachers</h3>
           <p className="big">{data ? money(data.teacherOnboardingFee, data.currency) : '…'} <small>one-off</small></p>
-          <p className="muted">A small onboarding fee, then our team checks your NRC and a qualification or proof of experience, and has a short call with you. If we don't approve you, we refund the fee in full. Once approved, create as many tuitions as you like and set your own prices. You receive {data ? 100 - data.commissionPercent : 90}% of every student payment, paid straight to your bank or mobile money account.</p>
+          <p className="muted">First our team checks your NRC and a qualification or proof of experience, and has a short call with you. You pay this small one-off fee only once you're approved. Then create as many tuitions as you like and set your own prices. You receive {data ? 100 - data.commissionPercent : 90}% of every student payment, paid straight to your bank or mobile money account.</p>
           <Link to="/join/teacher" className="btn btn-outline">Become a teacher</Link>
         </div>
       </div>

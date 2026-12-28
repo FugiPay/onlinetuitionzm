@@ -51,6 +51,8 @@ function signupFields(body, { withPassword = true } = {}) {
   const data = pick(body, fields);
   if (withPassword && (!data.password || data.password.length < MIN_PASSWORD)) throw new HttpError(400, `Password must be at least ${MIN_PASSWORD} characters`);
   if (body.acceptTerms !== true) throw new HttpError(400, 'Please agree to the Terms of Use and Privacy Policy');
+  // The team calls every teacher before approval
+  if (role === 'teacher' && String(data.phone || '').replace(/\D/g, '').length < 9) throw new HttpError(400, 'Please add your phone number. We call every teacher before approving them.');
   if (role === 'student') {
     if (!String(data.guardianName || '').trim() || !String(data.guardianPhone || '').trim()) {
       throw new HttpError(400, "Please add your parent or guardian's name and phone number");
@@ -72,7 +74,7 @@ router.post('/register', limiter, async (req, res) => {
   const user = await User.create({
     ...data,
     role,
-    teacherStatus: role === 'teacher' ? 'pending_payment' : undefined,
+    teacherStatus: role === 'teacher' ? 'pending_approval' : undefined,
     termsVersion: config.termsVersion,
     termsAcceptedAt: now,
     guardianConsentAt: role === 'student' ? now : undefined,
@@ -103,7 +105,7 @@ router.post('/google', limiter, async (req, res) => {
       googleId: g.sub,
       emailVerifiedAt: now,
       role,
-      teacherStatus: role === 'teacher' ? 'pending_payment' : undefined,
+      teacherStatus: role === 'teacher' ? 'pending_approval' : undefined,
       termsVersion: config.termsVersion,
       termsAcceptedAt: now,
       guardianConsentAt: role === 'student' ? now : undefined,

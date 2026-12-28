@@ -26,7 +26,7 @@ export async function confirmPayment({ txRef, transactionId }) {
 
   if (!matches) {
     if (tx.status === 'failed') {
-      await Payment.updateOne({ _id: payment._id, status: 'pending' }, { status: 'failed' });
+      await Payment.updateOne({ _id: payment._id, status: 'pending' }, { status: 'failed', error: { message: `Flutterwave: ${tx.processor_response || 'payment failed'}`.slice(0, 500), at: new Date() } });
     }
     return { ok: false, payment, reason: `Payment not completed (${tx.status})` };
   }
@@ -46,10 +46,10 @@ export async function confirmPayment({ txRef, transactionId }) {
   if (!updated) return { ok: true, payment: await Payment.findById(payment._id) };
 
   if (updated.purpose === 'teacher_onboarding') {
-    await User.updateOne(
-      { _id: updated.user, teacherStatus: 'pending_payment' },
-      { teacherStatus: config.requireTeacherApproval ? 'pending_approval' : 'active' }
-    );
+    // Since 1.26 the fee comes after approval, so paying it activates the account.
+    // (A fee paid under the old order, before review, leaves the teacher in review.)
+    await User.updateOne({ _id: updated.user, teacherStatus: 'awaiting_fee' }, { teacherStatus: 'active' });
+    await User.updateOne({ _id: updated.user, teacherStatus: 'pending_payment' }, { teacherStatus: 'pending_approval' });
   } else if (updated.purpose === 'enrollment') {
     const before = await Enrollment.findById(updated.enrollment);
     const wasActive = before?.status === 'active';

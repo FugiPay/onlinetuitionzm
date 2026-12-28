@@ -31,6 +31,8 @@ const paymentSchema = new mongoose.Schema(
     flwRef: String,
     paymentType: String,
     paidAt: Date,
+    // Why it didn't go through, e.g. Flutterwave refused to open the checkout
+    error: { message: String, at: Date },
   },
   { timestamps: true }
 );

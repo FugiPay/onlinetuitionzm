@@ -158,17 +158,25 @@ router.post('/:id/enroll', requireAuth, requireRole('student', 'parent'), async 
   enr.payment = payment._id;
   await enr.save();
 
-  const link = await createCheckout({
-    txRef: payment.txRef,
-    amount: payment.amount,
-    currency: payment.currency,
-    customer: req.user,
-    title: renewing ? 'onlinetuitionzm monthly renewal' : 'onlinetuitionzm enrollment',
-    description: t.billing === 'monthly' ? `${t.title} (1 month)` : `${t.title} (${t.startDate.toDateString()} to ${t.endDate.toDateString()})`,
-    meta: { purpose: 'enrollment', tutorialId: String(t._id) },
-    subaccountId,
-    commissionPercent,
-  });
+  let link;
+  try {
+    link = await createCheckout({
+      txRef: payment.txRef,
+      amount: payment.amount,
+      currency: payment.currency,
+      customer: req.user,
+      title: renewing ? 'onlinetuitionzm monthly renewal' : 'onlinetuitionzm enrollment',
+      description: t.billing === 'monthly' ? `${t.title} (1 month)` : `${t.title} (${t.startDate.toDateString()} to ${t.endDate.toDateString()})`,
+      meta: { purpose: 'enrollment', tutorialId: String(t._id) },
+      subaccountId,
+      commissionPercent,
+    });
+  } catch (err) {
+    await Payment.updateOne({ _id: payment._id }, { status: 'failed', error: { message: String(err.message || err).slice(0, 500), at: new Date() } });
+    console.error('Checkout failed:', err.message);
+    throw new HttpError(502, "We couldn't open the payment page just now. Please try again in a few minutes, or message us if it keeps happening.");
+  }
+
   res.json({ checkoutUrl: link });
 });
 

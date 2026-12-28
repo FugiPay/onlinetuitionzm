@@ -19,7 +19,9 @@ const userSchema = new mongoose.Schema(
     // Teachers
     subjects: [{ type: String, trim: true }],
     bio: { type: String, trim: true, maxlength: 1000 },
-    teacherStatus: { type: String, enum: ['pending_payment', 'pending_approval', 'active', 'rejected', 'suspended'] },
+    // Since 1.26: pending_approval (applying: documents, checks, call) -> awaiting_fee (approved, fee due) -> active.
+    // pending_payment is the old first step (pay before review); migrations.js moves those to pending_approval.
+    teacherStatus: { type: String, enum: ['pending_approval', 'awaiting_fee', 'active', 'rejected', 'suspended', 'pending_payment'] },
     ratingAvg: Number, // teachers: average across all their tuitions
     ratingCount: Number,
     teacherFeeWaivedAt: Date, // an admin approved this teacher without the onboarding fee

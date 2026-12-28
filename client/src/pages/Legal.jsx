@@ -109,8 +109,9 @@ export function Terms() {
 
       <h2>3. Teachers</h2>
       <ul>
-        <li>Teachers pay a one-off onboarding fee (shown on the <Link to="/pricing">Fees</Link> page), and an admin must approve them before they can host tuitions. Before approval a teacher gives us their NRC and a qualification or proof of experience, and has a short call with our team.</li>
-        <li>If we don't approve a teacher's application, we refund their onboarding fee in full to the account they paid from.</li>
+        <li>Before approval a teacher gives us their NRC and a qualification or proof of experience, and has a short call with our team. An admin must approve them before they can host tuitions.</li>
+        <li>Once approved, a teacher pays a one-off onboarding fee (shown on the <Link to="/pricing">Fees</Link> page) before hosting tuitions. Nothing is paid before approval.</li>
+        <li>Teachers who paid the fee before applying (our earlier process) and are not approved get the fee refunded in full to the account they paid from.</li>
         <li>onlinetuitionzm keeps a commission on each student payment (shown on the Fees page). The rest is settled to the teacher's payout account by Flutterwave, less Flutterwave's own fees.</li>
         <li>Teachers are responsible for the accuracy and quality of their tuitions, for turning up to scheduled classes, and for the materials they share.</li>
         <li>Teachers must not say or suggest that onlinetuitionzm, or their tuition on it, is accredited, officially recognised, or leads to a certificate or qualification. They must not present their tests as official examinations, and may only share past papers or other materials they have the right to share.</li>

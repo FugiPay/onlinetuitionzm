@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, money } from '../api.js';
+import { useApi } from '../useApi.js';
 import { useAuth } from '../auth.jsx';
 import { ROLE_THEMES } from '../themes.js';
 import GoogleButton from '../components/GoogleButton.jsx';
@@ -52,6 +53,7 @@ export function JoinChooser() {
 
 /** /join/student, /join/parent, /join/teacher: each with its own look. */
 export default function JoinRole() {
+  const fees = useApi('/fees').data;
   const { role } = useParams();
   const [params] = useSearchParams();
   const [form, setForm] = useState({});
@@ -134,7 +136,7 @@ export default function JoinRole() {
           )}
           <label>{role === 'student' ? 'Your full name' : 'Full name'}<input required autoComplete="name" value={form.name || ''} onChange={set('name')} /></label>
           {!google && <label>Email<input type="email" required autoComplete="email" onChange={set('email')} /></label>}
-          <label>Phone<input type="tel" autoComplete="tel" onChange={set('phone')} placeholder={role === 'teacher' ? 'For payouts' : 'Used for mobile money'} /></label>
+          <label>Phone{role === 'teacher' ? ' (we call you before approval)' : ''}<input type="tel" autoComplete="tel" required={role === 'teacher'} onChange={set('phone')} placeholder={role === 'teacher' ? 'e.g. 0977 123 456' : 'Used for mobile money'} /></label>
           {!google && (
             <>
               <label>Password<input type="password" required minLength={8} autoComplete="new-password" onChange={set('password')} /></label>
@@ -167,7 +169,7 @@ export default function JoinRole() {
             <>
               <label>Subjects you teach<input placeholder="Mathematics, Science" onChange={set('subjects')} /></label>
               <label>Short bio<textarea rows={3} onChange={set('bio')} placeholder="Your experience, the grades you teach, how you like to teach" /></label>
-              <p className="hint">After signing up you'll pay a one-off onboarding fee (see <Link to="/pricing">Fees</Link>) and upload your NRC and a qualification or proof of experience. Our team checks them and has a short call with you before approving your account. If we don't approve you, the fee is refunded in full.</p>
+              <p className="hint">After signing up, upload your NRC and a qualification or proof of experience. Our team checks them and has a short call with you. Once you're approved, you pay a one-off onboarding fee of {fees ? money(fees.teacherOnboardingFee, fees.currency) : 'ZMW 100'} (see <Link to="/pricing">Fees</Link>). Nothing to pay before then.</p>
             </>
           )}
 

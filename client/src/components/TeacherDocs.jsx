@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BASE } from '../api.js';
 import { useApi } from '../useApi.js';
 
@@ -36,8 +36,10 @@ const SLOTS = [
 ];
 
 /** Lets a teacher upload their NRC and a qualification or proof of experience. */
-export default function TeacherDocs({ compact = false }) {
+export default function TeacherDocs({ compact = false, onStatus }) {
   const { data, reload } = useApi('/teacher-docs/mine');
+  const ready = Boolean(data && data.documents.some((d) => d.kind === 'nrc') && data.documents.some((d) => d.kind === 'qualification' || d.kind === 'experience'));
+  useEffect(() => { if (data) onStatus?.(ready); }, [data, ready, onStatus]);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const inputs = useRef({});
