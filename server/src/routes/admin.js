@@ -2,6 +2,7 @@ import { Router } from 'express';
 import User from '../models/User.js';
 import { issueLinkToken } from '../services/authTokens.js';
 import { sendEmailCheck } from '../services/verification.js';
+import { sendTeacherApproved, sendTeacherDecision } from '../services/teacherEmails.js';
 import { resetUrl } from './auth.js';
 import Tutorial from '../models/Tutorial.js';
 import Payment from '../models/Payment.js';
@@ -114,7 +115,18 @@ router.patch('/teachers/:id/status', async (req, res) => {
   });
   // A teacher who is no longer active can't sell tutorials
   if (status !== 'active') await Tutorial.updateMany({ teacher: teacher._id }, { published: false });
-  res.json({ user: teacher.toPublic() });
+  // Tell them. A failed email never undoes the decision; the admin can send it again.
+  let emailed = false;
+  if (req.body.notify !== false) {
+    try {
+      if (status === 'active') await sendTeacherApproved(teacher);
+      else await sendTeacherDecision(teacher, status, teacher.teacherReviewNote);
+      emailed = true;
+    } catch (err) {
+      console.error('Teacher decision email failed:', teacher.email, err.message);
+    }
+  }
+  res.json({ user: teacher.toPublic(), emailed });
 });
 
 // Edit, suspend or unsuspend an account (not your own)
@@ -202,6 +214,27 @@ router.post('/users/:id/delete', async (req, res) => {
   }
   await logAdmin(req, 'user.delete', { type: 'user', id: user._id, summary: `Deleted a ${user.role} account (ref ${String(user._id).slice(-6)})` }); // no name or email: they were deleted
   res.json({ ok: true });
+});
+
+// Send (or resend) the "you're approved" email to one teacher
+router.post('/teachers/:id/approval-email', async (req, res) => {
+  const teacher = await User.findOne({ _id: req.params.id, role: 'teacher', teacherStatus: 'active', deletedAt: null });
+  if (!teacher) throw new HttpError(404, 'Only approved teachers can get this email');
+  await sendTeacherApproved(teacher);
+  await logAdmin(req, 'teacher.approval_email', { type: 'user', id: teacher._id, summary: `Sent the approval email to ${teacher.name}` });
+  res.json({ ok: true });
+});
+
+// Send it to every approved teacher who never got one (approved before v1.22)
+router.post('/teachers/approval-emails', async (req, res) => {
+  const teachers = await User.find({ role: 'teacher', teacherStatus: 'active', teacherApprovalEmailAt: null, disabled: { $ne: true }, deletedAt: null }).limit(500);
+  let sent = 0;
+  let failed = 0;
+  for (const t of teachers) {
+    try { await sendTeacherApproved(t); sent++; } catch (err) { failed++; console.error('Approval email failed:', t.email, err.message); }
+  }
+  await logAdmin(req, 'teacher.approval_emails', { summary: `Sent the approval email to ${sent} approved teacher(s)${failed ? `, ${failed} failed` : ''}` });
+  res.json({ sent, failed });
 });
 
 // Send the email-confirmation link again

@@ -23,6 +23,7 @@ const userSchema = new mongoose.Schema(
     ratingAvg: Number, // teachers: average across all their tuitions
     ratingCount: Number,
     teacherFeeWaivedAt: Date,
+    teacherApprovalEmailAt: Date, // when the "you're approved" email went out
     disabledReason: { type: String, trim: true }, // why an admin suspended the account
     deletedAt: Date, // account deleted by an admin: personal details removed, records kept // an admin approved this teacher without the onboarding fee
     teacherReviewNote: { type: String, trim: true }, // reason shown to the teacher if rejected or suspended

@@ -160,12 +160,13 @@ function Teachers() {
   async function setTeacher(id, next) {
     let note;
     if (next !== 'active') {
-      note = window.prompt(next === 'rejected' ? 'Reason for rejecting (shown to the teacher):' : 'Reason for suspending (shown to the teacher):');
+      note = window.prompt(next === 'rejected' ? 'Reason for rejecting (shown to the teacher and emailed to them):' : 'Reason for suspending (shown to the teacher and emailed to them):');
       if (note === null) return;
     }
     setErr('');
     try {
-      await api(`/admin/teachers/${id}/status`, { method: 'PATCH', body: { status: next, note } });
+      const r = await api(`/admin/teachers/${id}/status`, { method: 'PATCH', body: { status: next, note } });
+      setNote(`${r.user.name} is ${next === 'active' ? 'approved' : next}. ${r.emailed ? `We emailed them at ${r.user.email}.` : 'The email to them could not be sent; you can send it again from their row.'}`);
       reload();
     } catch (e) {
       setErr(e.message);
@@ -183,7 +184,12 @@ function Teachers() {
   async function waive(t) {
     if (!window.confirm(`Approve ${t.name} without the onboarding fee?`)) return;
     setErr(''); setNote('');
-    try { await api(`/admin/teachers/${t._id}/status`, { method: 'PATCH', body: { status: 'active', waiveFee: true } }); setNote(`${t.name} is approved without the fee.`); reload(); } catch (e) { setErr(e.message); }
+    try { const r = await api(`/admin/teachers/${t._id}/status`, { method: 'PATCH', body: { status: 'active', waiveFee: true } }); setNote(`${t.name} is approved without the fee.${r.emailed ? ' We emailed them the next steps.' : ' The approval email could not be sent; use "Send approval email" on their row.'}`); reload(); } catch (e) { setErr(e.message); }
+  }
+  async function approvalAll() {
+    if (!window.confirm('Email every approved teacher who has not had the approval email yet?')) return;
+    setErr(''); setNote('');
+    try { const r = await api('/admin/teachers/approval-emails', { method: 'POST' }); setNote(`Approval email sent to ${r.sent} teacher${r.sent === 1 ? '' : 's'}${r.failed ? `, ${r.failed} failed` : ''}.`); reload(); } catch (e) { setErr(e.message); }
   }
   async function resendAll() {
     if (!window.confirm('Send the confirmation email again to every teacher who has not confirmed?')) return;
@@ -195,6 +201,7 @@ function Teachers() {
     <>
       <div className="filters">
         <button className="btn btn-outline btn-sm" onClick={resendAll}>Send confirmation to all unconfirmed</button>
+        <button className="btn btn-outline btn-sm" onClick={approvalAll}>Send approval email to all approved who haven't had it</button>
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All teachers</option>
           {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -214,6 +221,7 @@ function Teachers() {
                 Email: {t.emailVerifiedAt ? 'confirmed' : t.verificationRequired ? <b className="warn-text">not confirmed</b> : 'not needed (older account)'}
                 {' · '}Payout: {t.payout?.subaccountId ? `${t.payout.bankName} ending ${t.payout.accountLast4}` : t.teacherStatus === 'active' ? 'not set yet' : 'set after paying'}
                 {t.teacherFeeWaivedAt && ' · Fee waived'}
+                {t.teacherStatus === 'active' && <> · Approval email: {t.teacherApprovalEmailAt ? `sent ${new Date(t.teacherApprovalEmailAt).toLocaleDateString()}` : <b className="warn-text">not sent</b>}</>}
               </div>
             </div>
             {!t.emailVerifiedAt && t.verificationRequired && (
@@ -224,6 +232,9 @@ function Teachers() {
             )}
             {t.teacherStatus === 'pending_payment' && (
               <button className="btn btn-outline btn-sm" onClick={() => waive(t)}>Approve without fee</button>
+            )}
+            {t.teacherStatus === 'active' && (
+              <button className="btn btn-ghost btn-sm" onClick={() => act(`/admin/teachers/${t._id}/approval-email`, `Approval email sent to ${t.email}.`)}>{t.teacherApprovalEmailAt ? 'Send approval email again' : 'Send approval email'}</button>
             )}
             {t.teacherStatus !== 'active' && t.teacherStatus !== 'pending_payment' && (
               <button className="btn btn-primary btn-sm" onClick={() => setTeacher(t._id, 'active')}>Approve</button>

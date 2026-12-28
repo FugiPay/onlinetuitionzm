@@ -23,11 +23,12 @@ export async function sendEmail({ to, subject, text, html }) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** A plain, friendly email with one button. */
-export function simpleEmail({ name, intro, buttonText, url, outro }) {
-  const text = `Hi ${name},\n\n${intro}\n\n${url}\n\n${outro}\n\nonlinetuitionzm, a FugiPay Technology Limited service`;
+export function simpleEmail({ name, intro, steps = [], buttonText, url, outro }) {
+  const stepText = steps.length ? `\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '';
+  const text = `Hi ${name},\n\n${intro}${stepText}\n\n${url}\n\n${outro}\n\nonlinetuitionzm, a FugiPay Technology Limited service`;
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#16302b">
 <h2 style="font-family:Georgia,serif">onlinetuition<span style="color:#1f7a5c">zm</span></h2>
-<p>Hi ${esc(name)},</p><p>${esc(intro)}</p>
+<p>Hi ${esc(name)},</p><p>${esc(intro)}</p>${steps.length ? `<ol style="padding-left:20px;line-height:1.6">${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
 <p><a href="${esc(url)}" style="display:inline-block;background:#1f7a5c;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">${esc(buttonText)}</a></p>
 <p style="font-size:13px;color:#4b5d58">Or paste this link into your browser:<br>${esc(url)}</p>
 <p style="font-size:13px;color:#4b5d58">${esc(outro)}</p>
