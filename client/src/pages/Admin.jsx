@@ -253,7 +253,7 @@ function teacherNext(t) {
 }
 const feeDueNow = (t) => t.teacherFeeDueAt && !t.teacherFeePaidAt && !t.teacherFeeWaivedAt;
 
-function TeacherRow({ t, reviewOpen, onReview, onReject, onApprove, onSuspend, onWaive, onConfirmEmail, onResendConfirmation, onApprovalEmail }) {
+function TeacherRow({ t, reviewOpen, onReview, onReject, onApprove, onSuspend, onWaive, onConfirmEmail, onResendConfirmation, onApprovalEmail, onCallDone }) {
   const [kind, nextText] = teacherNext(t);
   const emailPending = !t.emailVerifiedAt && t.verificationRequired;
   const applying = ['pending_approval', 'pending_payment', 'awaiting_fee'].includes(t.teacherStatus);
@@ -273,6 +273,11 @@ function TeacherRow({ t, reviewOpen, onReview, onReject, onApprove, onSuspend, o
         </div>
         <div className="trow-actions">
           {emailPending && applying && <button className="btn btn-primary btn-sm" onClick={onResendConfirmation}>Resend confirmation</button>}
+          {applying || t.teacherStatus === 'active' ? (
+            !t.teacherChecks?.call
+              ? <button className="btn btn-outline btn-sm" onClick={onCallDone}>✓ Call done</button>
+              : applying && t.teacherChecks?.nrc && <button className="btn btn-primary btn-sm" onClick={onApprove}>Approve: class goes live</button>
+          ) : null}
           {reviewBtn}
           {!t.disabled && <MessageButton user={t} className="btn btn-ghost btn-sm" />}
           <MoreMenu>
@@ -303,7 +308,10 @@ function TeacherRow({ t, reviewOpen, onReview, onReject, onApprove, onSuspend, o
 
 function Teachers() {
   const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get('status') || '');
-  const { data, reload } = useApi(`/admin/users?role=teacher${status ? `&teacherStatus=${status}` : ''}`);
+  const [q, setQ] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => { const h = setTimeout(() => setSearch(q.trim()), 300); return () => clearTimeout(h); }, [q]);
+  const { data, reload } = useApi(`/admin/users?role=teacher${status ? `&teacherStatus=${status}` : ''}${search ? `&q=${encodeURIComponent(search)}` : ''}`);
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
   const [open, setOpen] = useState(null); // { id, mode: 'review' | 'reject' }
@@ -333,6 +341,16 @@ function Teachers() {
     setErr(''); setNote('');
     try { await api(`/admin/users/${t._id}`, { method: 'PATCH', body: { emailVerified: true } }); setNote(`${t.name}'s email is marked confirmed.`); reload(); } catch (e) { setErr(e.message); }
   }
+  async function callDone(t) {
+    if (!window.confirm(`Mark the short call with ${t.name} as done?`)) return;
+    setErr(''); setNote('');
+    try {
+      const r = await api(`/admin/teachers/${t._id}/checks`, { method: 'PATCH', body: { call: true } });
+      const nrc = r.user.teacherChecks?.nrc;
+      setNote(r.wentLive ? `Call ticked for ${t.name}, and ${r.wentLive} class${r.wentLive > 1 ? 'es are' : ' is'} now live.` : `Call ticked for ${t.name}.${nrc ? (r.user.teacherStatus === 'active' ? '' : ' Approve them to make their class live.') : ' Open Review documents to see and tick their NRC.'}`);
+      reload();
+    } catch (e) { setErr(e.message); }
+  }
   async function waive(t) {
     if (!window.confirm(`Waive ${t.name}'s onboarding fee? They won't need to pay it. This doesn't approve them.`)) return;
     setErr(''); setNote('');
@@ -351,6 +369,9 @@ function Teachers() {
 
   return (
     <>
+      <div className="teacher-search">
+        <input type="search" placeholder="A teacher is calling? Type their name or phone number" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
       <div className="filters">
         <button className="btn btn-outline btn-sm" onClick={resendAll}>Send confirmation to all unconfirmed</button>
         <button className="btn btn-outline btn-sm" onClick={approvalAll}>Send approval email to all approved who haven't had it</button>
@@ -376,6 +397,7 @@ function Teachers() {
             onConfirmEmail={() => confirmEmail(t)}
             onResendConfirmation={() => act(`/admin/users/${t._id}/resend-confirmation`, `Confirmation email sent to ${t.email}.`)}
             onApprovalEmail={() => act(`/admin/teachers/${t._id}/approval-email`, `Approval email sent to ${t.email}.`)}
+            onCallDone={() => callDone(t)}
           />
           {open?.id === t._id && (
             <TeacherReview

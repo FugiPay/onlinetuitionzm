@@ -705,3 +705,9 @@ a.bubble:hover, a.bubble:focus-visible { box-shadow: 0 0 0 3px var(--sun), var(-
 .status.pending { background: var(--sunsoft); }
 .review-decide { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 .footer-grid .brand { overflow-wrap: normal; white-space: nowrap; } @media (max-width: 760px) { .footer-grid > div:first-child { grid-column: 1 / -1; } }
+/* Call us (1.29) */
+.call-us { display: flex; flex-direction: column; gap: .4rem; margin-top: .4rem; }
+.call-us.compact { margin: 0; }
+.call-us-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.teacher-search { margin-bottom: .8rem; }
+.teacher-search input { width: 100%; font-size: 1.05rem; padding: .75rem 1rem; border-radius: 12px; border: 1.5px solid var(--line); }

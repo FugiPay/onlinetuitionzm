@@ -91,6 +91,9 @@ router.get('/users', async (req, res) => {
   if (q) {
     const rx = new RegExp(escapeRegex(String(q)), 'i');
     filter.$or = [{ name: rx }, { email: rx }, { phone: rx }];
+    // Phone numbers in any format: "0977 123 456", "+260977123456" and "977123456" all match
+    const digits = String(q).replace(/\D/g, '').replace(/^(260|0)/, '');
+    if (digits.length >= 6) filter.$or.push({ phone: new RegExp(digits.split('').join('\\D*')) }, { guardianPhone: new RegExp(digits.split('').join('\\D*')) });
   }
   const { limit, skip } = page(req);
   const [users, total] = await Promise.all([

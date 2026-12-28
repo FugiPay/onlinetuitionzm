@@ -70,7 +70,8 @@ export function useTeacherStep() {
     if (emailPending) return { step: 'Step 1 of 4', text: <>Confirm your email. We sent a link to <b>{user.email}</b>.</>, action: <ResendEmailButton /> };
     if (!hasClass) return { step: 'Step 2 of 4', text: 'Set up your first class. Nothing to pay to start.', action: <Link className="btn btn-sun btn-sm" to="/teach/new">Set up a class</Link> };
     if (!hasNrc) return { step: 'Step 3 of 4', text: 'Upload your NRC so families can see your class.', action: <Link className="btn btn-sun btn-sm" to="/dashboard">Upload NRC</Link> };
-    return { step: 'Step 4 of 4', tone: 'wait', text: <>Thanks! We'll check your NRC and call you on <b>{user.phone || 'your phone'}</b>. Your class goes live straight after.</>, action: <ContactTeamButton>Questions? Message us</ContactTeamButton> };
+    if (!c.call) return { step: 'Step 4 of 4', text: <>Last step: give us a short call (about 5 minutes, have your NRC at hand). Your class goes live straight after.</>, action: <CallUs compact /> };
+    return { step: 'Almost there', tone: 'wait', text: 'Thanks for calling! We are finishing your check, and your class goes live as soon as we approve you.', action: <ContactTeamButton>Questions? Message us</ContactTeamButton> };
   }
   // Checked and live
   if (user.teacherFeeDueAt && !feeSettled) {
@@ -101,6 +102,28 @@ export default function NextStep() {
         <span>{step.text}</span>
       </div>
       <div className="next-step-action">{step.action}</div>
+    </div>
+  );
+}
+
+const telHref = (p) => `tel:${String(p).replace(/[^\d+]/g, '').replace(/^0/, '+260')}`;
+const waHref = (p) => `https://wa.me/${String(p).replace(/\D/g, '').replace(/^0/, '260')}`;
+
+/** Tap-to-call for the teacher check call (WhatsApp and hours only appear when set on the server) */
+export function CallUs({ compact = false }) {
+  const contact = useApi('/contact').data;
+  if (!contact) return null;
+  return (
+    <div className={`call-us ${compact ? 'compact' : ''}`}>
+      <div className="call-us-actions">
+        <a className="btn btn-sun btn-sm" href={telHref(contact.phone)}>📞 Call {contact.phone}</a>
+        {contact.whatsapp && <a className="btn btn-outline btn-sm" href={waHref(contact.whatsapp)} target="_blank" rel="noreferrer">WhatsApp us</a>}
+      </div>
+      {!compact && (
+        <p className="small muted">
+          Call when you're ready{contact.callHours ? ` (${contact.callHours})` : ''}. It takes about 5 minutes: we check your NRC against your details and ask a little about your teaching. Please have your NRC at hand.
+        </p>
+      )}
     </div>
   );
 }

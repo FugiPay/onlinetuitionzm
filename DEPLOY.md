@@ -135,3 +135,9 @@ To turn it on:
 3. Give the same key to the assistant through the project's secrets, not in chat.
 4. Admin → Overview → Operator access → Turn on. Turn it off there any time.
 Without OPERATOR_KEY the routes don't exist (404).
+
+## Teacher check call (1.29)
+
+Teachers call the site number (CONTACT_PHONE, default +260 572 253 599) when they're ready. Two optional settings on Render, shown only when set:
+- `CONTACT_CALL_HOURS`, for example `Mon to Fri, 9:00 to 17:00`
+- `CONTACT_WHATSAPP=true` if that number takes WhatsApp, or a different WhatsApp number

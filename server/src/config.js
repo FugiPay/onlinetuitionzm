@@ -116,5 +116,9 @@ export const config = {
     phone: realValue(process.env.CONTACT_PHONE) || '+260 572 253 599',
     address: process.env.CONTACT_ADDRESS || 'Lusaka, Zambia',
     company: process.env.COMPANY_NAME || 'FugiPay Technology Limited',
+    // Optional, shown only when set: hours for the teacher check call (e.g. "Mon to Fri, 9:00 to 17:00")
+    // and whether the number takes WhatsApp (CONTACT_WHATSAPP=true, or a different WhatsApp number)
+    callHours: process.env.CONTACT_CALL_HOURS || '',
+    whatsapp: process.env.CONTACT_WHATSAPP === 'true' ? (realValue(process.env.CONTACT_PHONE) || '+260 572 253 599') : (process.env.CONTACT_WHATSAPP && process.env.CONTACT_WHATSAPP !== 'false' ? process.env.CONTACT_WHATSAPP : ''),
   },
 };

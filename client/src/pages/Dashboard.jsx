@@ -11,7 +11,7 @@ import ExamHub from './ExamHub.jsx';
 import TeacherReviews from './TeacherReviews.jsx';
 import { tintFor } from '../components/TutorialCard.jsx';
 import TeacherDocs from '../components/TeacherDocs.jsx';
-import NextStep, { ContactTeamButton, isChecked, PayFeeButton } from '../components/NextStep.jsx';
+import NextStep, { CallUs, ContactTeamButton, isChecked, PayFeeButton } from '../components/NextStep.jsx';
 import { ROLE_THEMES } from '../themes.js';
 
 const TITLES = /^(mr|mrs|ms|miss|dr|prof|sir|madam)\.?$/i;
@@ -153,8 +153,7 @@ function TeacherHome() {
     ['email', 'Confirm your email address', emailDone, null],
     ['class', 'Set up your first class', hasClass, <Link className="btn btn-sun btn-sm" to="/teach/new">Set up a class</Link>],
     ['nrc', 'Upload your NRC', Boolean(hasNrc) || c.nrc, null],
-    ['call', 'We check your NRC and give you a short call. Then your class goes live.', false,
-      <>We'll call you on <b>{user.phone || 'the phone number on your account'}</b>{user.phone ? '' : <> (<Link to="/dashboard/settings">add one in Settings</Link>)</>}. Questions? <ContactTeamButton className="linklike">Message us</ContactTeamButton></>],
+    ['call', 'Give us a short call. Once we approve you, your class goes live.', Boolean(c.call), <CallUs />],
   ];
   const now = steps.findIndex((x) => !x[2]);
 

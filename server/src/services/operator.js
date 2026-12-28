@@ -92,6 +92,11 @@ export async function parentStages() {
 
 const url = (path) => `${config.clientUrl}${path}`;
 const askUs = () => `Questions? Reply to this email or write to ${config.contact.email}.`;
+/** The "call us when you're ready" lines, shared by the site and the emails */
+export const callUsText = () => {
+  const c = config.contact;
+  return `When you're ready, call us on ${c.phone}${c.callHours ? ` (${c.callHours})` : ''}${c.whatsapp ? `, or message us on WhatsApp at ${c.whatsapp}` : ''}. The call takes about 5 minutes: we check your NRC against your details and ask a little about your teaching, so please have your NRC at hand.`;
+};
 export const TEMPLATES = {
   email_unconfirmed: {
     label: 'Confirm your email',
@@ -121,8 +126,20 @@ export const TEMPLATES = {
     subject: 'One step to make your class visible to families',
     mail: (user) => simpleEmail({
       name: first(user),
-      intro: "Your class is ready. Families can see it as soon as we've checked your NRC and had a short phone call with you. Please upload a photo of your NRC from your teacher space. Only our team can see it, and it's deleted 90 days after our check.",
+      intro: `Your class is ready. Families can see it as soon as we've checked your NRC and had a short phone call with you. Please upload a photo of your NRC from your teacher space (only our team can see it, and it's deleted 90 days after our check). ${callUsText()}`,
       buttonText: 'Upload my NRC',
+      url: url('/dashboard'),
+      outro: askUs(),
+    }),
+  },
+  call_us: {
+    label: 'Call us for your short check',
+    fits: (s) => s.stage === 'ready_for_review' && !s.t.teacherChecks?.call,
+    subject: 'Give us a quick call and your class goes live',
+    mail: (user) => simpleEmail({
+      name: first(user),
+      intro: `Thanks for sending your NRC. The last step before families can see your class is a short phone call. ${callUsText()}`,
+      buttonText: 'Open my teacher space',
       url: url('/dashboard'),
       outro: askUs(),
     }),
