@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { useApi } from '../useApi.js';
@@ -214,6 +214,89 @@ const STATUS_LABEL = {
   pending_approval: 'Applying', awaiting_fee: 'Approved, fee due', active: 'Active', rejected: 'Rejected', suspended: 'Suspended', pending_payment: 'Applying',
 };
 
+/** A small "More" menu for actions that are needed rarely. Closes after a choice or a click elsewhere. */
+function MoreMenu({ children, label = 'More' }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const close = (e) => { if (ref.current?.open && !ref.current.contains(e.target)) ref.current.open = false; };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, []);
+  return (
+    <details className="more-menu" ref={ref}>
+      <summary className="btn btn-ghost btn-sm">{label} ▾</summary>
+      <div className="more-list" onClick={() => { if (ref.current) ref.current.open = false; }}>{children}</div>
+    </details>
+  );
+}
+
+/** What the admin should do next for this teacher, in plain words */
+function teacherNext(t) {
+  const emailPending = !t.emailVerifiedAt && t.verificationRequired;
+  switch (t.teacherStatus) {
+    case 'pending_approval':
+    case 'pending_payment':
+      return emailPending ? ['wait', 'Waiting for them to confirm their email'] : ['review', 'Check their documents, call them, then approve or reject'];
+    case 'awaiting_fee': return ['wait', 'Approved. Waiting for them to pay the onboarding fee'];
+    case 'active':
+      if (!checksDone(t)) return ['review', 'Approved before checks began: ask for documents and call'];
+      if (!t.payout?.subaccountId) return ['wait', 'Active. Payout account not added yet'];
+      return ['done', 'Active'];
+    case 'rejected': return ['done', 'Not approved'];
+    case 'suspended': return ['done', 'Suspended'];
+    default: return ['done', ''];
+  }
+}
+
+function TeacherRow({ t, reviewOpen, onReview, onReject, onApprove, onSuspend, onWaive, onConfirmEmail, onResendConfirmation, onApprovalEmail }) {
+  const [kind, nextText] = teacherNext(t);
+  const emailPending = !t.emailVerifiedAt && t.verificationRequired;
+  const applying = ['pending_approval', 'pending_payment'].includes(t.teacherStatus);
+  const approved = ['active', 'awaiting_fee'].includes(t.teacherStatus);
+  const reviewBtn = (
+    <button className={`btn btn-sm ${kind === 'review' && !reviewOpen ? 'btn-primary' : 'btn-outline'}`} onClick={onReview}>
+      {reviewOpen ? 'Close review' : 'Review documents'}
+    </button>
+  );
+  return (
+    <div className="trow">
+      <div className="trow-head">
+        <div className="trow-name">
+          <b>{t.name}</b> <span className={`status st-${t.teacherStatus}`}>{STATUS_LABEL[t.teacherStatus]}</span>
+          <div className={`trow-next next-${kind}`}>{nextText}</div>
+        </div>
+        <div className="trow-actions">
+          {emailPending && applying && <button className="btn btn-primary btn-sm" onClick={onResendConfirmation}>Resend confirmation</button>}
+          {reviewBtn}
+          {applying && !emailPending && <button className="btn btn-outline btn-sm" onClick={onApprove}>Approve</button>}
+          {!t.disabled && <MessageButton user={t} className="btn btn-ghost btn-sm" />}
+          <MoreMenu>
+            {emailPending && !applying && <button onClick={onResendConfirmation}>Send email confirmation again</button>}
+            {emailPending && <button onClick={onConfirmEmail}>Mark email as confirmed</button>}
+            {applying && emailPending && <button onClick={onApprove}>Approve</button>}
+            {['pending_approval', 'awaiting_fee', 'pending_payment'].includes(t.teacherStatus) && <button onClick={onWaive}>Approve without fee</button>}
+            {approved && <button onClick={onApprovalEmail}>{t.teacherApprovalEmailAt ? 'Send approval email again' : 'Send approval email'}</button>}
+            {['rejected', 'suspended'].includes(t.teacherStatus) && <button onClick={onApprove}>Approve</button>}
+            {['pending_approval', 'awaiting_fee', 'pending_payment'].includes(t.teacherStatus) && <button className="danger" onClick={onReject}>Reject…</button>}
+            {t.teacherStatus === 'active' && <button className="danger" onClick={onSuspend}>Suspend…</button>}
+          </MoreMenu>
+        </div>
+      </div>
+      <dl className="trow-facts">
+        <div className="wide"><dt>Email</dt><dd>{t.email} {t.emailVerifiedAt ? <span className="ok-text">✓</span> : t.verificationRequired ? <b className="warn-text">not confirmed</b> : null}</dd></div>
+        <div><dt>Phone</dt><dd>{t.phone || <span className="muted">none</span>}</dd></div>
+        <div><dt>Subjects</dt><dd>{t.subjects?.length ? t.subjects.join(', ') : <span className="muted">none listed</span>}</dd></div>
+        <div><dt>Checks</dt><dd>{checksDone(t) ? <b className="ok-text">✓ all 3 done</b> : <b className="warn-text">{checksCount(t)} of 3 done</b>}</dd></div>
+        <div><dt>Fee</dt><dd>{t.teacherFeeWaivedAt ? 'Waived' : t.teacherStatus === 'active' ? 'Paid' : t.teacherStatus === 'awaiting_fee' ? <b className="warn-text">Due</b> : <span className="muted">After approval</span>}</dd></div>
+        <div><dt>Payout</dt><dd>{t.payout?.subaccountId ? `${t.payout.bankName} ••${t.payout.accountLast4}` : <span className="muted">not set</span>}</dd></div>
+        {approved && <div><dt>Approval email</dt><dd>{t.teacherApprovalEmailAt ? new Date(t.teacherApprovalEmailAt).toLocaleDateString() : <b className="warn-text">not sent</b>}</dd></div>}
+        <div><dt>Joined</dt><dd>{new Date(t.createdAt).toLocaleDateString()}</dd></div>
+      </dl>
+      {t.bio && <p className="trow-bio small">{t.bio}</p>}
+    </div>
+  );
+}
+
 function Teachers() {
   const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get('status') || '');
   const { data, reload } = useApi(`/admin/users?role=teacher${status ? `&teacherStatus=${status}` : ''}`);
@@ -278,43 +361,18 @@ function Teachers() {
       <div className="list">
         {data?.users.map((t) => (
           <div key={t._id} className="list-block">
-          <div className="list-row">
-            <div className="grow">
-              <b>{t.name}</b> <span className={`status st-${t.teacherStatus}`}>{STATUS_LABEL[t.teacherStatus]}</span>
-              <div className="muted small">{t.email}{t.phone ? ` · ${t.phone}` : ''} · {t.subjects?.join(', ') || 'No subjects listed'}</div>
-              {t.bio && <div className="small">{t.bio}</div>}
-              <div className="small">Checks: {checksDone(t) ? <b className="ok-text">✓ all 3 done</b> : <b className="warn-text">{checksCount(t)} of 3 done{t.teacherStatus === 'active' ? ' (approved before checks began)' : ''}</b>}</div>
-              <div className="muted small">
-                Email: {t.emailVerifiedAt ? 'confirmed' : t.verificationRequired ? <b className="warn-text">not confirmed</b> : 'not needed (older account)'}
-                {' · '}Payout: {t.payout?.subaccountId ? `${t.payout.bankName} ending ${t.payout.accountLast4}` : t.teacherStatus === 'active' ? 'not set yet' : 'not set'}
-                {t.teacherFeeWaivedAt && ' · Fee waived'}
-                {['active', 'awaiting_fee'].includes(t.teacherStatus) && <> · Approval email: {t.teacherApprovalEmailAt ? `sent ${new Date(t.teacherApprovalEmailAt).toLocaleDateString()}` : <b className="warn-text">not sent</b>}</>}
-              </div>
-            </div>
-            {!t.emailVerifiedAt && t.verificationRequired && (
-              <>
-                <button className="btn btn-ghost btn-sm" onClick={() => act(`/admin/users/${t._id}/resend-confirmation`, `Confirmation email sent to ${t.email}.`)}>Send confirmation again</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => confirmEmail(t)}>Mark email confirmed</button>
-              </>
-            )}
-            {['pending_approval', 'awaiting_fee', 'pending_payment'].includes(t.teacherStatus) && (
-              <button className="btn btn-outline btn-sm" onClick={() => waive(t)}>Approve without fee</button>
-            )}
-            <button className="btn btn-outline btn-sm" onClick={() => setOpen(open?.id === t._id && open.mode === 'review' ? null : { id: t._id, mode: 'review' })}>Review documents</button>
-            {!t.disabled && <MessageButton user={t} />}
-            {['active', 'awaiting_fee'].includes(t.teacherStatus) && (
-              <button className="btn btn-ghost btn-sm" onClick={() => act(`/admin/teachers/${t._id}/approval-email`, `Approval email sent to ${t.email}.`)}>{t.teacherApprovalEmailAt ? 'Send approval email again' : 'Send approval email'}</button>
-            )}
-            {!['active', 'awaiting_fee'].includes(t.teacherStatus) && (
-              <button className="btn btn-primary btn-sm" onClick={() => setTeacher(t._id, 'active', t)}>Approve</button>
-            )}
-            {['pending_approval', 'awaiting_fee'].includes(t.teacherStatus) && (
-              <button className="btn btn-ghost btn-sm" onClick={() => setOpen({ id: t._id, mode: 'reject' })}>Reject</button>
-            )}
-            {t.teacherStatus === 'active' && (
-              <button className="btn btn-ghost btn-sm" onClick={() => setTeacher(t._id, 'suspended')}>Suspend</button>
-            )}
-          </div>
+          <TeacherRow
+            t={t}
+            reviewOpen={open?.id === t._id}
+            onReview={() => setOpen(open?.id === t._id && open.mode === 'review' ? null : { id: t._id, mode: 'review' })}
+            onReject={() => setOpen({ id: t._id, mode: 'reject' })}
+            onApprove={() => setTeacher(t._id, 'active', t)}
+            onSuspend={() => setTeacher(t._id, 'suspended')}
+            onWaive={() => waive(t)}
+            onConfirmEmail={() => confirmEmail(t)}
+            onResendConfirmation={() => act(`/admin/users/${t._id}/resend-confirmation`, `Confirmation email sent to ${t.email}.`)}
+            onApprovalEmail={() => act(`/admin/teachers/${t._id}/approval-email`, `Approval email sent to ${t.email}.`)}
+          />
           {open?.id === t._id && (
             <TeacherReview
               teacher={t}

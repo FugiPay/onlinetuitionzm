@@ -646,3 +646,45 @@ a.bubble:hover, a.bubble:focus-visible { box-shadow: 0 0 0 3px var(--sun), var(-
 .steps-list li.done { color: #15803d; }
 .steps-list .step-body { margin-top: .4rem; color: var(--ink-2); font-size: .95rem; }
 .steps-list .step-body .teacher-docs { margin: .4rem 0 0; }
+
+/* Admin teacher rows (1.27): details first, one clear next step, rare actions under More */
+.trow { padding: 1rem 1.2rem; display: flex; flex-direction: column; gap: .7rem; }
+.trow-head { display: flex; gap: .8rem 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.trow-name { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.trow-name b { font-size: 1.05rem; }
+.trow-next { font-size: .9rem; margin-top: .2rem; color: var(--ink-2); }
+.trow-next.next-review { color: var(--primary); font-weight: 700; }
+.trow-actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.trow-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem 1.2rem; margin: 0; font-size: .9rem; }
+.trow-facts dt { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.trow-facts dd { margin: 0; overflow-wrap: anywhere; }
+.trow-bio { margin: 0; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.more-menu { position: relative; }
+.more-menu > summary { list-style: none; cursor: pointer; }
+.more-menu > summary::-webkit-details-marker { display: none; }
+.more-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 14rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: .3rem; display: flex; flex-direction: column; }
+.more-list button { background: none; border: 0; text-align: left; padding: .55rem .7rem; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; color: var(--ink); }
+.more-list button:hover { background: var(--sunsoft, #fef3c7); }
+.more-list button.danger { color: #b42318; }
+.list-row .grow { flex: 1 1 16rem; min-width: 12rem; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .trow-actions { width: 100%; }
+  .more-list { right: auto; left: 0; }
+}
+/* Phones: footer columns and wide admin tables stay inside the screen */
+.footer-grid > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .footer-grid { gap: 1.5rem 1rem; }
+  .page .table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .page .table th, .page .table td { padding: .55rem .7rem; }
+}
+.stats > * { min-width: 0; }
+.stat b { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .stat b { font-size: 1.25rem; }
+  .section-head { flex-wrap: wrap; gap: .5rem; }
+  .pill-filter { flex-wrap: wrap; }
+  .page .table td:first-child { min-width: 9rem; }
+}
+.trow .status { text-transform: none; margin-left: .3rem; }
+.trow-facts .wide { grid-column: span 2; } @media (max-width: 600px) { .trow-facts .wide { grid-column: auto; } }
