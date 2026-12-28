@@ -233,7 +233,7 @@ router.post('/verify-phone', requireAuth, resetLimiter, async (req, res) => {
 });
 
 router.patch('/me', requireAuth, async (req, res) => {
-  const fields = ['name', 'phone', 'smsReminders'];
+  const fields = ['name', 'phone', 'smsReminders', 'emailOnMessage'];
   if (req.user.role === 'student') fields.push('gradeLevel', 'guardianName', 'guardianPhone');
   if (req.user.role === 'teacher') fields.push('subjects', 'bio');
   const oldPhone = req.user.phone;

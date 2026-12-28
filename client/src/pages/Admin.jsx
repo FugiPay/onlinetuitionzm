@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { useApi } from '../useApi.js';
 import { api, BASE, money, priceLabel } from '../api.js';
@@ -52,6 +52,19 @@ async function download(path, name) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+/** Opens (or starts) the team's conversation with this person. */
+function MessageButton({ user, className = 'btn btn-ghost btn-sm' }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" className={className} disabled={busy} onClick={async () => {
+      setBusy(true);
+      try { const r = await api('/messages/conversations', { method: 'POST', body: { to: user._id } }); navigate(`/messages/${r.conversationId}`); }
+      catch (e) { window.alert(e.message); setBusy(false); }
+    }}>{busy ? 'Opening…' : 'Message'}</button>
+  );
+}
+
 function CsvButton({ path, name, children }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -233,6 +246,7 @@ function Teachers() {
             {t.teacherStatus === 'pending_payment' && (
               <button className="btn btn-outline btn-sm" onClick={() => waive(t)}>Approve without fee</button>
             )}
+            {!t.disabled && <MessageButton user={t} />}
             {t.teacherStatus === 'active' && (
               <button className="btn btn-ghost btn-sm" onClick={() => act(`/admin/teachers/${t._id}/approval-email`, `Approval email sent to ${t.email}.`)}>{t.teacherApprovalEmailAt ? 'Send approval email again' : 'Send approval email'}</button>
             )}
@@ -371,6 +385,7 @@ function UserDrawer({ id, onClose, onChanged }) {
 
         {!deleted && !isMe && !edit && (
           <div className="drawer-actions">
+            {!u.disabled && <MessageButton user={u} className="btn btn-primary btn-sm" />}
             <button className="btn btn-ghost btn-sm" onClick={() => setEdit({ name: u.name, email: u.email, phone: u.phone || '', gradeLevel: u.gradeLevel || '', guardianName: u.guardianName || '', guardianPhone: u.guardianPhone || '' })}>Edit details</button>
             <button className="btn btn-ghost btn-sm" onClick={() => run(async () => setLink(await api(`/admin/users/${u._id}/reset-link`, { method: 'POST' })))}>Password reset link</button>
             {u.verificationRequired && !u.emailVerifiedAt && <>

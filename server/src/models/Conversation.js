@@ -16,6 +16,7 @@ const conversationSchema = new mongoose.Schema(
     lastSender: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     lastText: String,
     reads: [{ user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, at: Date, _id: false }],
+    emailed: [{ user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, at: Date, _id: false }], // last new-message email per person
   },
   { timestamps: true }
 );

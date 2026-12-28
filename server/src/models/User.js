@@ -38,7 +38,8 @@ const userSchema = new mongoose.Schema(
     emailVerifiedAt: Date,
     phoneVerifiedAt: Date,
     googleId: { type: String, index: { unique: true, sparse: true }, select: false },
-    smsReminders: { type: Boolean, default: true }, // admin can block any account from signing in
+    smsReminders: { type: Boolean, default: true },
+    emailOnMessage: { type: Boolean, default: true }, // email me when a new message arrives // admin can block any account from signing in
     // Where this teacher's share of student payments settles (a Flutterwave subaccount)
     payout: {
       method: { type: String, enum: ['bank', 'mobile_money'], default: 'bank' },

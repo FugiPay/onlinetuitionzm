@@ -8,6 +8,7 @@ import User from '../models/User.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils.js';
 import { logAdmin } from './admin.js';
+import { notifyNewMessage } from '../services/messageEmails.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -140,6 +141,8 @@ async function post(conv, user, text) {
   conv.lastText = body.slice(0, 120);
   conv.reads = [...conv.reads.filter((r) => id(r.user) !== id(user)), { user: user._id, at: msg.createdAt }];
   await conv.save();
+  // Email the people it's for, without making the sender wait
+  notifyNewMessage(conv._id, user, body).catch((err) => console.error('Message emails failed:', err.message));
   return msg;
 }
 

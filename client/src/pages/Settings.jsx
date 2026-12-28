@@ -84,7 +84,7 @@ export default function Settings() {
   const { user, refresh } = useAuth();
   const [form, setForm] = useState({
     name: user.name, phone: user.phone || '', guardianName: user.guardianName || '',
-    guardianPhone: user.guardianPhone || '', smsReminders: user.smsReminders !== false,
+    guardianPhone: user.guardianPhone || '', smsReminders: user.smsReminders !== false, emailOnMessage: user.emailOnMessage !== false,
   });
   const [msg, setMsg] = useState('');
   const family = useApi(user.role === 'student' ? '/family/link-code' : null);
@@ -123,6 +123,10 @@ export default function Settings() {
           {user.role === 'student' && <p className="hint">Reminders go to the guardian's phone if it's set, otherwise to the student's phone.</p>}
         </>
       )}
+      <label className="check">
+        <input type="checkbox" checked={form.emailOnMessage} onChange={set('emailOnMessage')} />
+        Email me when I get a new message
+      </label>
       {family.data && (
         <div className="family-code">
           <span>Family code</span>
