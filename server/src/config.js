@@ -105,7 +105,7 @@ export const config = {
     replyTo: realValue(process.env.CONTACT_EMAIL) || 'hello@fugipay.com',
   },
   // Current version of the Terms of Use and Privacy Policy (shown in the footer; stored when someone agrees)
-  termsVersion: '2026-12-23',
+  termsVersion: '2026-12-28',
   // Monthly tutorials: days after the paid period before access stops, and when to send renewal reminders
   renewalGraceDays: Number(process.env.RENEWAL_GRACE_DAYS ?? 3),
   renewalReminderDays: Number(process.env.RENEWAL_REMINDER_DAYS ?? 3),

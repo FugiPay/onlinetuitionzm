@@ -509,3 +509,6 @@ a.bubble:hover, a.bubble:focus-visible { box-shadow: 0 0 0 3px var(--sun), var(-
 .or-line::before, .or-line::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .google-chosen { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; align-items: center; background: var(--theme-soft, var(--leaf)); border-radius: 12px; padding: .7rem .9rem; font-size: .92rem; }
 .linklike { background: none; border: 0; padding: 0; color: var(--primary); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
+.footer-disclaimer { margin-top: 2rem; font-size: .8rem; line-height: 1.5; opacity: .75; max-width: 70rem; }
+.footer-disclaimer a { color: inherit; text-decoration: underline; }
+.practice-note { margin: .25rem 0 1rem; }

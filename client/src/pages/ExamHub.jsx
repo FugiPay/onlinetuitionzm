@@ -29,6 +29,7 @@ function TeacherHub({ tests, filter }) {
         {filter}
         {mine.length > 0 && <Link className="btn btn-primary btn-sm" to="/tests/new">+ New test</Link>}
       </div>
+      <p className="hint practice-note">Tests are practice for your students. Please don't describe them as official exams, and only use past papers you have the right to share.</p>
       {!tests.length && <p className="empty">No tests yet. Create a quiz or an exam for one of your tuitions.</p>}
       <div className="list">
         {tests.map((t) => (
@@ -63,6 +64,7 @@ function StudentHub({ tests, filter, parent }) {
   return (
     <>
       <div className="section-head">{filter}</div>
+      <p className="hint practice-note">These tests are set by {parent ? 'your children\'s' : 'your'} teachers for practice. Marks here are not official exam results.</p>
       <div className="stats">
         <div className="stat good"><span>Average mark</span><b>{avg != null ? `${avg}%` : '–'}</b></div>
         <div className="stat"><span>Open now</span><b>{open.length}</b></div>

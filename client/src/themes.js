@@ -20,7 +20,7 @@ export const ROLE_THEMES = {
     eyebrow: 'For parents and guardians',
     headline: "Stay close to your child's learning.",
     lead: 'See their timetable, tests and attendance, and pay for tuitions by mobile money or card.',
-    perks: [['👀', "Follow each child's classes and results"], ['💳', 'Pay securely by mobile money or card'], ['👨‍👩‍👧', 'One account for all your children'], ['✅', 'Approved teachers only']],
+    perks: [['👀', "Follow each child's classes and results"], ['💳', 'Pay securely by mobile money or card'], ['👨‍👩‍👧', 'One account for all your children'], ['✅', 'Every teacher reviewed by our team']],
     formTitle: 'Create your parent account',
     button: 'Create my family account',
     space: 'Family space',

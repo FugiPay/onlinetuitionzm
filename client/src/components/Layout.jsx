@@ -71,6 +71,7 @@ export default function Layout() {
             <Link to="/terms">Terms of Use</Link>
           </div>
         </div>
+        <p className="container footer-disclaimer">onlinetuitionzm is an online platform that connects students with independent teachers. It is not a school or an examining or awarding body. It is not accredited by, or affiliated with, any education or qualifications authority, and it does not award certificates or qualifications. <Link to="/terms">Read more</Link></p>
         <div className="container footer-note">© {new Date().getFullYear()} onlinetuitionzm, a {contact?.company || 'FugiPay Technology Limited'} company · Payments secured by Flutterwave</div>
       </footer>
     </>

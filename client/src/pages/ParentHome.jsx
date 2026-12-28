@@ -78,7 +78,7 @@ function ChildOverview({ id }) {
           </div>
         ))}
       </div>
-      <h3 className="spaced">Test and exam marks</h3>
+      <h3 className="spaced">Practice test marks</h3>
       {marks.length ? (
         <table className="table">
           <thead><tr><th>Date</th><th>Test</th><th>Tuition</th><th>Mark</th></tr></thead>

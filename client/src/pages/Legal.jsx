@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 
 // Plain-language Terms of Use and Privacy Policy. Keep TERMS_DATE in step with config.termsVersion on the server.
-const TERMS_DATE = '23 December 2026';
+const TERMS_DATE = '28 December 2026';
 const COMPANY = 'FugiPay Technology Limited';
 const EMAIL = 'hello@fugipay.com';
 const PHONE = '+260 572 253 599';
@@ -81,6 +81,15 @@ export function Terms() {
     <LegalPage title="Terms of Use">
       <p>These terms are an agreement between you and <b>{COMPANY}</b>, which runs onlinetuitionzm. By creating an account you agree to them. If you are under 18, your parent or guardian must agree to them too.</p>
 
+      <h2>What onlinetuitionzm is, and is not</h2>
+      <ul>
+        <li><b>onlinetuitionzm is an online platform.</b> It lets independent teachers offer tuition, and lets students and parents find, join and pay for it.</li>
+        <li><b>It is not a school, college, training institution, examining body or awarding body.</b> It is not accredited, registered, recognised or endorsed by any government, education, examinations, training or qualifications authority, and it is not affiliated with any of them.</li>
+        <li><b>It does not award certificates, qualifications or credits, and it does not run official examinations.</b> Tests, quizzes, marks and progress shown on onlinetuitionzm, including in Exam-Hub, are for practice only. They are not official results and are not recognised for school, exam or job purposes.</li>
+        <li><b>Teachers are independent.</b> They are not our employees. Approving a teacher to use onlinetuitionzm means they passed our own checks to teach here. It does not confirm their qualifications or registration with any authority.</li>
+        <li><b>Tuition supports learning; it does not replace school.</b> We do not promise any particular marks, exam results, grade or school place.</li>
+      </ul>
+
       <h2>1. Accounts</h2>
       <ul>
         <li>Give true details, keep your password private, and tell us if you think someone else is using your account.</li>
@@ -101,6 +110,7 @@ export function Terms() {
         <li>Teachers pay a one-off onboarding fee (shown on the <Link to="/pricing">Fees</Link> page), and an admin must approve them before they can host tuitions.</li>
         <li>onlinetuitionzm keeps a commission on each student payment (shown on the Fees page). The rest is settled to the teacher's payout account by Flutterwave, less Flutterwave's own fees.</li>
         <li>Teachers are responsible for the accuracy and quality of their tuitions, for turning up to scheduled classes, and for the materials they share.</li>
+        <li>Teachers must not say or suggest that onlinetuitionzm, or their tuition on it, is accredited, officially recognised, or leads to a certificate or qualification. They must not present their tests as official examinations, and may only share past papers or other materials they have the right to share.</li>
       </ul>
 
       <h2>4. Live classes and safety</h2>
