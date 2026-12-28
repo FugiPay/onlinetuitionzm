@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import Tutorial from '../models/Tutorial.js';
 import { config } from '../config.js';
+import { FEE_GRACE_DAYS } from '../services/teacherFee.js';
 
 const router = Router();
 
@@ -12,6 +13,7 @@ router.get('/fees', async (_req, res) => {
   res.json({
     currency: config.currency,
     teacherOnboardingFee: config.teacherOnboardingFee,
+    feeGraceDays: FEE_GRACE_DAYS, // days after the first paying student before new joiners pause
     commissionPercent: config.commissionPercent,
     tutorialPriceRange: range ? { min: range.min, max: range.max } : null,
   });

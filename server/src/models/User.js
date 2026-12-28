@@ -21,9 +21,15 @@ const userSchema = new mongoose.Schema(
     bio: { type: String, trim: true, maxlength: 1000 },
     // Since 1.26: pending_approval (applying: documents, checks, call) -> awaiting_fee (approved, fee due) -> active.
     // pending_payment is the old first step (pay before review); migrations.js moves those to pending_approval.
+    // Since 1.28: pending_approval = signed up, can prepare classes, hidden from families until checked (NRC + call);
+    // active = checked and approved. The fee is separate (due after the first paying student).
+    // awaiting_fee (1.26-1.27) and pending_payment (before 1.26) are old values that migrations.js moves.
     teacherStatus: { type: String, enum: ['pending_approval', 'awaiting_fee', 'active', 'rejected', 'suspended', 'pending_payment'] },
     ratingAvg: Number, // teachers: average across all their tuitions
     ratingCount: Number,
+    teacherFeeDueAt: Date, // since 1.28: set when their first student pays
+    teacherFeePaidAt: Date,
+    teacherFeeEmailAt: Date, // "your fee is now due" email
     teacherFeeWaivedAt: Date, // an admin approved this teacher without the onboarding fee
     teacherApprovalEmailAt: Date, // when the "you're approved" email went out
     // Admin's review checklist for a teacher application

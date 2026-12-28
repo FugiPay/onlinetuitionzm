@@ -112,7 +112,8 @@ function NeedsYou() {
   const { data } = useApi('/admin/needs-you');
   if (!data) return null;
   const items = [
-    ...data.teachersReady.map((t) => ({ key: `t${t._id}`, text: <><b>{t.name}</b> sent their documents and is ready for review{t.checksDone ? ' (checks all ticked)' : ''}</>, when: t.since, to: '/admin/teachers?status=pending_approval', action: 'Review' })),
+    ...data.teachersReady.map((t) => ({ key: `t${t._id}`, text: <><b>{t.name}</b> sent their NRC{t.classesWaiting ? <>, with <b>{t.classesWaiting} class{t.classesWaiting > 1 ? 'es' : ''} waiting</b> to go live</> : ''}. Check it and call them</>, when: t.since, to: '/admin/teachers?status=pending_approval', action: 'Review' })),
+    ...(data.feesOverdue || []).map((t) => ({ key: `f${t._id}`, text: <><b>{t.name}</b>'s onboarding fee is overdue, so their classes aren't taking new students</>, when: t.dueSince, to: '/admin/teachers?status=active', action: 'View' })),
     ...data.unansweredSupport.map((c) => ({ key: `c${c._id}`, text: <><b>{c.name}</b>{c.role ? ` (${c.role})` : ''} is waiting for a reply</>, when: c.lastMessageAt, to: `/messages/${c._id}`, action: 'Reply' })),
     ...(data.openFlags ? [{ key: 'flags', text: <><b>{data.openFlags} message{data.openFlags > 1 ? 's' : ''}</b> flagged or reported</>, to: '/admin/safety', action: 'Check' }] : []),
     ...(data.refundsProcessing.length ? [{ key: 'refunds', text: <><b>{data.refundsProcessing.length} refund{data.refundsProcessing.length > 1 ? 's' : ''}</b> still processing at Flutterwave</>, to: '/admin/payments', action: 'View' }] : []),
@@ -127,7 +128,7 @@ function NeedsYou() {
           <Link className="btn btn-outline btn-sm" to={i.to}>{i.action}</Link>
         </div>
       ))}
-      {data.teachersWaitingForDocuments > 0 && <p className="muted small">{data.teachersWaitingForDocuments} paid teacher{data.teachersWaitingForDocuments > 1 ? 's haven\'t' : ' hasn\'t'} uploaded documents yet.</p>}
+      {data.teachersWaitingForDocuments > 0 && <p className="muted small">{data.teachersWaitingForDocuments} teacher{data.teachersWaitingForDocuments > 1 ? 's have' : ' has'} a class ready but no NRC uploaded yet.</p>}
     </div>
   );
 }
@@ -155,7 +156,7 @@ function OperatorSwitch() {
   );
 }
 
-const TEACHER_FUNNEL = [['pending_approval', 'Applying (documents and checks)'], ['awaiting_fee', 'Approved, fee not paid yet'], ['active', 'Active'], ['rejected', 'Rejected'], ['suspended', 'Suspended']];
+const TEACHER_FUNNEL = [['pending_approval', 'Signed up, not checked yet'], ['active', 'Checked and live'], ['rejected', 'Rejected'], ['suspended', 'Suspended']];
 
 function Analytics() {
   const [days, setDays] = useState(30);
@@ -211,7 +212,7 @@ function Analytics() {
 }
 
 const STATUS_LABEL = {
-  pending_approval: 'Applying', awaiting_fee: 'Approved, fee due', active: 'Active', rejected: 'Rejected', suspended: 'Suspended', pending_payment: 'Applying',
+  pending_approval: 'Not checked yet', awaiting_fee: 'Approved', active: 'Checked, live', rejected: 'Rejected', suspended: 'Suspended', pending_payment: 'Not checked yet',
 };
 
 /** A small "More" menu for actions that are needed rarely. Closes after a choice or a click elsewhere. */
@@ -233,26 +234,31 @@ function MoreMenu({ children, label = 'More' }) {
 /** What the admin should do next for this teacher, in plain words */
 function teacherNext(t) {
   const emailPending = !t.emailVerifiedAt && t.verificationRequired;
+  const ch = t.teacherChecks || {};
   switch (t.teacherStatus) {
     case 'pending_approval':
     case 'pending_payment':
-      return emailPending ? ['wait', 'Waiting for them to confirm their email'] : ['review', 'Check their documents, call them, then approve or reject'];
-    case 'awaiting_fee': return ['wait', 'Approved. Waiting for them to pay the onboarding fee'];
+    case 'awaiting_fee':
+      if (emailPending) return ['wait', 'Waiting for them to confirm their email'];
+      return ['review', 'Open their documents. Once their NRC is in, tick it, call them, then approve to make their class live'];
     case 'active':
-      if (!checksDone(t)) return ['review', 'Approved before checks began: ask for documents and call'];
-      if (!t.payout?.subaccountId) return ['wait', 'Active. Payout account not added yet'];
-      return ['done', 'Active'];
+      if (!(ch.nrc && ch.call)) return ['review', 'Approved before checks began: check their NRC and call them'];
+      if (feeDueNow(t)) return ['wait', `Fee due since ${new Date(t.teacherFeeDueAt).toLocaleDateString()}`];
+      if (!t.payout?.subaccountId) return ['wait', 'Live. Payout account not added yet'];
+      return ['done', ch.qualification ? 'Live' : 'Live. Qualification or proof of experience still to come'];
     case 'rejected': return ['done', 'Not approved'];
     case 'suspended': return ['done', 'Suspended'];
     default: return ['done', ''];
   }
 }
+const feeDueNow = (t) => t.teacherFeeDueAt && !t.teacherFeePaidAt && !t.teacherFeeWaivedAt;
 
 function TeacherRow({ t, reviewOpen, onReview, onReject, onApprove, onSuspend, onWaive, onConfirmEmail, onResendConfirmation, onApprovalEmail }) {
   const [kind, nextText] = teacherNext(t);
   const emailPending = !t.emailVerifiedAt && t.verificationRequired;
-  const applying = ['pending_approval', 'pending_payment'].includes(t.teacherStatus);
-  const approved = ['active', 'awaiting_fee'].includes(t.teacherStatus);
+  const applying = ['pending_approval', 'pending_payment', 'awaiting_fee'].includes(t.teacherStatus);
+  const approved = t.teacherStatus === 'active';
+  const feeOpen = !t.teacherFeePaidAt && !t.teacherFeeWaivedAt;
   const reviewBtn = (
     <button className={`btn btn-sm ${kind === 'review' && !reviewOpen ? 'btn-primary' : 'btn-outline'}`} onClick={onReview}>
       {reviewOpen ? 'Close review' : 'Review documents'}
@@ -268,16 +274,14 @@ function TeacherRow({ t, reviewOpen, onReview, onReject, onApprove, onSuspend, o
         <div className="trow-actions">
           {emailPending && applying && <button className="btn btn-primary btn-sm" onClick={onResendConfirmation}>Resend confirmation</button>}
           {reviewBtn}
-          {applying && !emailPending && <button className="btn btn-outline btn-sm" onClick={onApprove}>Approve</button>}
           {!t.disabled && <MessageButton user={t} className="btn btn-ghost btn-sm" />}
           <MoreMenu>
             {emailPending && !applying && <button onClick={onResendConfirmation}>Send email confirmation again</button>}
             {emailPending && <button onClick={onConfirmEmail}>Mark email as confirmed</button>}
-            {applying && emailPending && <button onClick={onApprove}>Approve</button>}
-            {['pending_approval', 'awaiting_fee', 'pending_payment'].includes(t.teacherStatus) && <button onClick={onWaive}>Approve without fee</button>}
+            {feeOpen && !['rejected', 'suspended'].includes(t.teacherStatus) && <button onClick={onWaive}>Waive the onboarding fee</button>}
             {approved && <button onClick={onApprovalEmail}>{t.teacherApprovalEmailAt ? 'Send approval email again' : 'Send approval email'}</button>}
             {['rejected', 'suspended'].includes(t.teacherStatus) && <button onClick={onApprove}>Approve</button>}
-            {['pending_approval', 'awaiting_fee', 'pending_payment'].includes(t.teacherStatus) && <button className="danger" onClick={onReject}>Reject…</button>}
+            {applying && <button className="danger" onClick={onReject}>Reject…</button>}
             {t.teacherStatus === 'active' && <button className="danger" onClick={onSuspend}>Suspend…</button>}
           </MoreMenu>
         </div>
@@ -286,8 +290,8 @@ function TeacherRow({ t, reviewOpen, onReview, onReject, onApprove, onSuspend, o
         <div className="wide"><dt>Email</dt><dd>{t.email} {t.emailVerifiedAt ? <span className="ok-text">✓</span> : t.verificationRequired ? <b className="warn-text">not confirmed</b> : null}</dd></div>
         <div><dt>Phone</dt><dd>{t.phone || <span className="muted">none</span>}</dd></div>
         <div><dt>Subjects</dt><dd>{t.subjects?.length ? t.subjects.join(', ') : <span className="muted">none listed</span>}</dd></div>
-        <div><dt>Checks</dt><dd>{checksDone(t) ? <b className="ok-text">✓ all 3 done</b> : <b className="warn-text">{checksCount(t)} of 3 done</b>}</dd></div>
-        <div><dt>Fee</dt><dd>{t.teacherFeeWaivedAt ? 'Waived' : t.teacherStatus === 'active' ? 'Paid' : t.teacherStatus === 'awaiting_fee' ? <b className="warn-text">Due</b> : <span className="muted">After approval</span>}</dd></div>
+        <div><dt>Checks</dt><dd>{['nrc', 'call', 'qualification'].map((k) => <span key={k} className={t.teacherChecks?.[k] ? 'ok-text' : 'muted'}>{t.teacherChecks?.[k] ? '✓' : '○'} {k === 'nrc' ? 'NRC' : k === 'call' ? 'Call' : 'Qualification'}{' '}</span>)}</dd></div>
+        <div><dt>Fee</dt><dd>{t.teacherFeePaidAt ? 'Paid' : t.teacherFeeWaivedAt ? 'Waived' : feeDueNow(t) ? <b className="warn-text">Due since {new Date(t.teacherFeeDueAt).toLocaleDateString()}</b> : <span className="muted">Not due (no paying student yet)</span>}</dd></div>
         <div><dt>Payout</dt><dd>{t.payout?.subaccountId ? `${t.payout.bankName} ••${t.payout.accountLast4}` : <span className="muted">not set</span>}</dd></div>
         {approved && <div><dt>Approval email</dt><dd>{t.teacherApprovalEmailAt ? new Date(t.teacherApprovalEmailAt).toLocaleDateString() : <b className="warn-text">not sent</b>}</dd></div>}
         <div><dt>Joined</dt><dd>{new Date(t.createdAt).toLocaleDateString()}</dd></div>
@@ -306,7 +310,7 @@ function Teachers() {
 
   async function setTeacher(id, next, t) {
     let note;
-    if (next === 'active' && t && !checksDone(t) && !window.confirm(`${t.name}'s checks aren't all ticked yet (${checksCount(t)} of 3). Approve anyway?`)) return;
+    if (next === 'active' && t && !(t.teacherChecks?.nrc && t.teacherChecks?.call) && !window.confirm(`You haven't ticked "NRC seen" and "Short call done" for ${t.name} yet. Approving makes their classes visible to families. Approve anyway?`)) return;
     if (next === 'suspended') {
       note = window.prompt('Reason for suspending (shown to the teacher and emailed to them):');
       if (note === null) return;
@@ -314,7 +318,7 @@ function Teachers() {
     setErr('');
     try {
       const r = await api(`/admin/teachers/${id}/status`, { method: 'PATCH', body: { status: next, note } });
-      setNote(`${r.user.name} is ${next === 'active' ? (r.user.teacherStatus === 'awaiting_fee' ? 'approved; they pay the onboarding fee next, then they are active' : 'approved') : next}. ${r.emailed ? `We emailed them at ${r.user.email}.` : 'The email to them could not be sent; you can send it again from their row.'}`);
+      setNote(`${r.user.name} is ${next === 'active' ? `approved${r.wentLive ? `, and ${r.wentLive} class${r.wentLive > 1 ? 'es are' : ' is'} now live` : ''}` : next}. ${r.emailed ? `We emailed them at ${r.user.email}.` : 'The email to them could not be sent; you can send it again from their row.'}`);
       reload();
     } catch (e) {
       setErr(e.message);
@@ -330,9 +334,9 @@ function Teachers() {
     try { await api(`/admin/users/${t._id}`, { method: 'PATCH', body: { emailVerified: true } }); setNote(`${t.name}'s email is marked confirmed.`); reload(); } catch (e) { setErr(e.message); }
   }
   async function waive(t) {
-    if (!window.confirm(`Approve ${t.name} without the onboarding fee?`)) return;
+    if (!window.confirm(`Waive ${t.name}'s onboarding fee? They won't need to pay it. This doesn't approve them.`)) return;
     setErr(''); setNote('');
-    try { const r = await api(`/admin/teachers/${t._id}/status`, { method: 'PATCH', body: { status: 'active', waiveFee: true } }); setNote(`${t.name} is approved without the fee.${r.emailed ? ' We emailed them the next steps.' : ' The approval email could not be sent; use "Send approval email" on their row.'}`); reload(); } catch (e) { setErr(e.message); }
+    try { await api(`/admin/teachers/${t._id}/waive-fee`, { method: 'POST' }); setNote(`${t.name}'s onboarding fee is waived.`); reload(); } catch (e) { setErr(e.message); }
   }
   async function approvalAll() {
     if (!window.confirm('Email every approved teacher who has not had the approval email yet?')) return;
@@ -422,7 +426,7 @@ function TeacherReview({ teacher, mode, onMode, onClose, onDone, onSaved }) {
   }
   async function saveChecks() {
     setBusy(true); setErr(''); setSaved('');
-    try { await api(`/admin/teachers/${teacher._id}/checks`, { method: 'PATCH', body: c }); setSaved('Saved.'); setChecks(null); reload(); onSaved(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    try { const r = await api(`/admin/teachers/${teacher._id}/checks`, { method: 'PATCH', body: c }); setSaved(r.wentLive ? `Saved. ${r.wentLive} class${r.wentLive > 1 ? 'es are' : ' is'} now live.` : 'Saved.'); setChecks(null); reload(); onSaved(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
   async function reject(e) {
     e.preventDefault();
@@ -438,6 +442,15 @@ function TeacherReview({ teacher, mode, onMode, onClose, onDone, onSaved }) {
     } finally { setBusy(false); }
   }
   const set = (k, v) => setChecks({ ...c, [k]: v });
+  async function approve() {
+    if (checks) return setErr('Save the checks first.');
+    if (!window.confirm(`Approve ${teacher.name}? Their classes become visible to families.`)) return;
+    setBusy(true); setErr('');
+    try {
+      const r = await api(`/admin/teachers/${teacher._id}/status`, { method: 'PATCH', body: { status: 'active' } });
+      onDone(`${teacher.name} is approved${r.wentLive ? `, and ${r.wentLive} class${r.wentLive > 1 ? 'es are' : ' is'} now live` : ''}. ${r.emailed ? 'We emailed them.' : 'The email could not be sent.'}`);
+    } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
+  }
 
   return (
     <div className="review-panel">
@@ -456,7 +469,7 @@ function TeacherReview({ teacher, mode, onMode, onClose, onDone, onSaved }) {
         <div>
           <h4 className="mt0">Checks</h4>
           <label className="check"><input type="checkbox" checked={c.nrc} onChange={(e) => set('nrc', e.target.checked)} /> NRC seen and matches their name</label>
-          <label className="check"><input type="checkbox" checked={c.qualification} onChange={(e) => set('qualification', e.target.checked)} /> Qualification or proof of experience seen</label>
+          <label className="check"><input type="checkbox" checked={c.qualification} onChange={(e) => set('qualification', e.target.checked)} /> Qualification or proof of experience seen <span className="muted">(can follow later)</span></label>
           <label className="check"><input type="checkbox" checked={c.call} onChange={(e) => set('call', e.target.checked)} /> Short call done{data.phone ? ` (${data.phone})` : ''}</label>
           <textarea rows={2} placeholder="Notes for the team (the teacher doesn't see these)" value={c.note} onChange={(e) => set('note', e.target.value)} />
           <button className="btn btn-primary btn-sm" disabled={busy} onClick={saveChecks}>Save checks</button> {saved && <span className="ok-text small">{saved}</span>}
@@ -476,7 +489,13 @@ function TeacherReview({ teacher, mode, onMode, onClose, onDone, onSaved }) {
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMode('review')}>Cancel</button>
         </form>
       ) : (
-        ['pending_approval', 'awaiting_fee'].includes(teacher.teacherStatus) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMode('reject')}>Reject…</button>
+        ['pending_approval', 'awaiting_fee', 'pending_payment'].includes(teacher.teacherStatus) && (
+          <div className="review-decide">
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy || !(c.nrc && c.call)} onClick={approve}>Approve: their class goes live</button>
+            {!(c.nrc && c.call) && <span className="muted small">Tick "NRC seen" and "Short call done", and save, to approve.</span>}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMode('reject')}>Reject…</button>
+          </div>
+        )
       )}
       {err && <p className="alert">{err}</p>}
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>

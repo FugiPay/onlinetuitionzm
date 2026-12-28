@@ -61,7 +61,7 @@ function ChildOverview({ id }) {
         <h2 className="mt0">{child.name.split(' ')[0]}'s classes</h2>
         <Link to="/tuitions">Find tuition for {child.name.split(' ')[0]} →</Link>
       </div>
-      {!classes.length && <p className="empty">Not enrolled in any tuitions yet.</p>}
+      {!classes.length && <div className="empty">Not in any tuitions yet. <Link className="btn btn-primary btn-sm" to="/tuitions">Find a tuition</Link></div>}
       <div className="grid-cards">
         {classes.map((c) => (
           <div key={c._id} className="tcard static">

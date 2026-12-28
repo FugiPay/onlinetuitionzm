@@ -34,6 +34,8 @@ const tutorialSchema = new mongoose.Schema(
     meetingLink: { type: String, trim: true },
     videos: [videoSchema],
     published: { type: Boolean, default: true },
+    // The teacher wants it live, but they aren't checked yet: it goes live when an admin approves them
+    readyToPublish: { type: Boolean, default: false },
     enrolledCount: { type: Number, default: 0 },
     ratingAvg: { type: Number, default: 0 },
     ratingCount: { type: Number, default: 0 },

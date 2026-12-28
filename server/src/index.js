@@ -23,7 +23,8 @@ import teacherDocRoutes from './routes/teacherDocs.js';
 import operatorRoutes from './routes/operator.js';
 import { startReminderLoop } from './services/reminders.js';
 import { liveVideoEnabled } from './services/daily.js';
-import { migrateBilling, migrateTeacherOrder } from './migrations.js';
+import { migrateBilling, migrateStartNow, migrateTeacherOrder } from './migrations.js';
+import { backfillFeePaid } from './services/teacherFee.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -95,6 +96,8 @@ try {
 }
 await migrateBilling();
 await migrateTeacherOrder();
+await migrateStartNow();
+await backfillFeePaid();
 if (process.env.DISABLE_REMINDERS !== 'true') startReminderLoop();
 const server = app.listen(config.port, () => {
   console.log('MongoDB connected');

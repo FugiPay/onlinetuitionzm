@@ -5,30 +5,22 @@ const first = (u) => u.name.split(' ')[0];
 
 /** "You're approved" email with the next steps. Records when it was sent. */
 export async function sendTeacherApproved(teacher) {
-  const mail = teacher.teacherStatus === 'awaiting_fee' ? simpleEmail({
+  const fee = `${config.currency} ${config.teacherOnboardingFee}`;
+  const settled = teacher.teacherFeePaidAt || teacher.teacherFeeWaivedAt;
+  const mail = simpleEmail({
     name: first(teacher),
-    intro: `Great news: your application to teach on onlinetuitionzm is approved. There's one last step: pay the one-off onboarding fee of ${config.currency} ${config.teacherOnboardingFee}. As soon as it's paid, your teacher account is active.`,
-    steps: [
-      `Open your teacher space and press "Pay onboarding fee" (${config.currency} ${config.teacherOnboardingFee}, mobile money or card).`,
-      'Add your payout account (mobile money or bank) under My space → Payouts & earnings, so student payments reach you.',
-      'Create your first tuition: subject and grade, weekly class times, price, and your Zoom, Google Meet or Teams link.',
-    ],
-    buttonText: 'Pay the fee and get started',
-    url: `${config.clientUrl}/dashboard`,
-    outro: `Questions? Just reply to this email or write to ${config.contact.email}. Welcome to onlinetuitionzm!`,
-  }) : simpleEmail({
-    name: first(teacher),
-    intro: "Great news: your onlinetuitionzm teacher account is approved, and you can start teaching. Here's how to get your first class going:",
+    intro: "Great news: we've checked your details and you're approved to teach on onlinetuitionzm. Any class you've marked as ready is now visible to families. Here's how to get going:",
     steps: [
       'Add your payout account (mobile money or bank) under My space → Payouts & earnings, so student payments reach you.',
-      'Create your first tuition: choose the subject and grade, your weekly class times, your price, and your Zoom, Google Meet or Teams link.',
+      'Create or finish your tuition: subject and grade, weekly class times, price, and your Zoom, Google Meet or Teams link. Then press Publish.',
       'Share your tuition page with parents and students, and post class notices to your students from Messages.',
+      ...(settled ? [] : [`Once your first student pays, the one-off onboarding fee of ${fee} is due. Nothing to pay before then.`]),
     ],
     buttonText: 'Open my teacher space',
     url: `${config.clientUrl}/dashboard`,
     outro: `Questions? Just reply to this email or write to ${config.contact.email}. Welcome to onlinetuitionzm!`,
   });
-  await sendEmail({ to: teacher.email, subject: teacher.teacherStatus === 'awaiting_fee' ? "You're approved: one last step to teach on onlinetuitionzm" : "You're approved to teach on onlinetuitionzm", ...mail });
+  await sendEmail({ to: teacher.email, subject: "You're approved to teach on onlinetuitionzm", ...mail });
   teacher.teacherApprovalEmailAt = new Date();
   await teacher.save();
 }

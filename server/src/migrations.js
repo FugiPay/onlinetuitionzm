@@ -1,5 +1,6 @@
 import Tutorial from './models/Tutorial.js';
 import User from './models/User.js';
+import { CHECKED_FILTER } from './services/teacherFee.js';
 
 /**
  * v1.6: monthly pricing is the standard and the open-ended one-off price is gone.
@@ -27,4 +28,18 @@ export async function migrateBilling() {
 export async function migrateTeacherOrder() {
   const r = await User.updateMany({ role: 'teacher', teacherStatus: 'pending_payment' }, { $set: { teacherStatus: 'pending_approval' } });
   if (r.modifiedCount) console.log(`Teacher order update: ${r.modifiedCount} unpaid teacher(s) moved to the application step.`);
+}
+
+/**
+ * v1.28: teachers can prepare classes straight after sign-up and the fee is due after their first paying student.
+ * Teachers approved under 1.26-1.27 who hadn't paid yet (awaiting_fee) are simply approved now.
+ */
+export async function migrateStartNow() {
+  const r = await User.updateMany({ role: 'teacher', teacherStatus: 'awaiting_fee' }, { $set: { teacherStatus: 'active' } });
+  if (r.modifiedCount) console.log(`Teacher update: ${r.modifiedCount} approved teacher(s) no longer wait on the fee.`);
+  // Classes of teachers whose NRC and call aren't both ticked wait (hidden) until they are.
+  // Students already enrolled keep their classroom; only listing, new joiners and messaging wait.
+  const checked = await User.find(CHECKED_FILTER).distinct('_id');
+  const h = await Tutorial.updateMany({ teacher: { $nin: checked }, published: true }, { $set: { published: false, readyToPublish: true } });
+  if (h.modifiedCount) console.log(`Teacher checks: ${h.modifiedCount} class(es) hidden until their teacher's NRC and call are ticked.`);
 }

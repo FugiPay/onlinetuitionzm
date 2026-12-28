@@ -2,7 +2,9 @@ import { Router } from 'express';
 import Tutorial from '../models/Tutorial.js';
 import Enrollment from '../models/Enrollment.js';
 import Payment from '../models/Payment.js';
-import { optionalAuth, requireAuth, requireActiveTeacher, requireRole } from '../middleware/auth.js';
+import User from '../models/User.js';
+import { optionalAuth, requireAuth, requireTeacherCanPrepare, requireRole } from '../middleware/auth.js';
+import { CHECKED_FILTER, feeOverdue, teacherChecked } from '../services/teacherFee.js';
 import { createCheckout, newTxRef } from '../services/flutterwave.js';
 import { config } from '../config.js';
 import { HttpError, pick } from '../utils.js';
@@ -16,9 +18,16 @@ const TEACHER_FIELDS = 'name subjects bio ratingAvg ratingCount';
 
 // A paid tutorial can only be visible once the teacher has a payout account to settle to.
 function assertCanPublish(tutorial, teacher) {
-  if (tutorial.published && tutorial.price > 0 && !teacher.hasPayout()) {
+  const wantsLive = tutorial.published || tutorial.readyToPublish;
+  if (wantsLive && tutorial.price > 0 && !teacher.hasPayout()) {
     throw new HttpError(400, 'Add your payout account before publishing a paid tuition');
   }
+  // Families only see a class once the teacher is checked (NRC and a short call). Until then it waits, ready.
+  if (!teacherChecked(teacher) && tutorial.published) {
+    tutorial.published = false;
+    tutorial.readyToPublish = true;
+  }
+  if (!wantsLive) tutorial.readyToPublish = false;
 }
 
 /** Hide private fields unless the viewer is the teacher or an enrolled student. */
@@ -49,6 +58,7 @@ router.get('/', async (req, res) => {
   if (subject) filter.subject = String(subject);
   if (gradeLevel) filter.gradeLevel = String(gradeLevel);
   if (q) filter.$text = { $search: String(q) };
+  filter.teacher = { $in: await User.find(CHECKED_FILTER).distinct('_id') };
   const items = await Tutorial.find(filter)
     .select('-meetingLink -videos.url')
     .populate('teacher', TEACHER_FIELDS)
@@ -65,13 +75,17 @@ router.get('/mine', requireAuth, requireRole('teacher'), async (req, res) => {
 
 router.get('/:id', optionalAuth, async (req, res) => {
   const t = await Tutorial.findById(req.params.id).populate('teacher', TEACHER_FIELDS);
-  if (!t || (!t.published && String(t.teacher._id) !== String(req.user?._id))) {
-    throw new HttpError(404, 'Tuition not found');
+  if (!t) throw new HttpError(404, 'Tuition not found');
+  if (!t.published && String(t.teacher._id) !== String(req.user?._id) && req.user?.role !== 'admin') {
+    // A hidden class stays open to students already in it (and their parents)
+    const students = req.user?.role === 'parent' ? req.user.children || [] : req.user ? [req.user._id] : [];
+    const inIt = students.length && (await Enrollment.exists({ tutorial: t._id, student: { $in: students }, status: 'active' }));
+    if (!inIt) throw new HttpError(404, 'Tuition not found');
   }
   res.json({ tutorial: await present(t, req.user) });
 });
 
-router.post('/', requireAuth, requireActiveTeacher, async (req, res) => {
+router.post('/', requireAuth, requireTeacherCanPrepare, async (req, res) => {
   const t = new Tutorial({
     ...pick(req.body, EDITABLE),
     teacher: req.user._id,
@@ -82,10 +96,11 @@ router.post('/', requireAuth, requireActiveTeacher, async (req, res) => {
   res.status(201).json({ tutorial: t });
 });
 
-router.patch('/:id', requireAuth, requireActiveTeacher, async (req, res) => {
+router.patch('/:id', requireAuth, requireTeacherCanPrepare, async (req, res) => {
   const t = await Tutorial.findOne({ _id: req.params.id, teacher: req.user._id });
   if (!t) throw new HttpError(404, 'Tuition not found');
   Object.assign(t, pick(req.body, EDITABLE));
+  if (req.body.published === false) t.readyToPublish = false;
   assertCanPublish(t, req.user);
   await t.save();
   res.json({ tutorial: t });
@@ -108,8 +123,8 @@ router.post('/:id/enroll', requireAuth, requireRole('student', 'parent'), async 
     studentId = String(req.body.studentId || '');
     if (!req.user.children.some((c) => String(c) === studentId)) throw new HttpError(403, 'Choose one of your linked children');
   }
-  const t = await Tutorial.findOne({ _id: req.params.id, published: true }).populate('teacher', 'name payout');
-  if (!t) throw new HttpError(404, 'Tuition not found');
+  const t = await Tutorial.findOne({ _id: req.params.id, published: true }).populate('teacher', 'name payout teacherStatus teacherChecks teacherFeeDueAt teacherFeePaidAt teacherFeeWaivedAt');
+  if (!t || !teacherChecked(t.teacher)) throw new HttpError(404, 'Tuition not found');
 
   if (t.billing === 'term' && t.endDate && endOfDay(t.endDate) < new Date()) throw new HttpError(409, 'This course has ended');
   let enr = await Enrollment.findOne({ student: studentId, tutorial: t._id });
@@ -120,6 +135,8 @@ router.post('/:id/enroll', requireAuth, requireRole('student', 'parent'), async 
       : req.user.role === 'parent' ? 'Your child is already enrolled' : 'You are already enrolled');
   }
   if (!renewing && t.enrolledCount >= t.capacity) throw new HttpError(409, 'This tuition is full');
+  // Teacher's onboarding fee unpaid long after their first paying student: no new joiners (renewals still work)
+  if (!renewing && enr?.status !== 'active' && feeOverdue(t.teacher)) throw new HttpError(409, "This tuition isn't taking new students right now. Please check back soon.");
   if (!enr) enr = await Enrollment.create({ student: studentId, tutorial: t._id });
 
   if (t.price === 0) {

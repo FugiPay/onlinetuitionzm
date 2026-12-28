@@ -92,8 +92,8 @@ export default function Home() {
           <div>
             <h2>Teach on onlinetuitionzm</h2>
             <p>
-              Set your own subjects, schedule and price. Send your documents, have a short call with our team,
-              and once you're approved pay a one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''}. Nothing to pay before you're approved.
+              Set your own subjects, schedule and price, and set up your class today. It goes live once we've checked
+              your NRC and had a short call with you. Nothing to pay to start: a one-off fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} is due only after your first student pays.
             </p>
           </div>
           <Link to="/join/teacher" className="btn btn-sun btn-lg">Start teaching</Link>

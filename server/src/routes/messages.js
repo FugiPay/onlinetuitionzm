@@ -9,6 +9,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils.js';
 import { logAdmin } from './admin.js';
 import { notifyNewMessage } from '../services/messageEmails.js';
+import { CHECKED_FILTER, teacherChecked } from '../services/teacherFee.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -35,6 +36,8 @@ async function contactsFor(user) {
     if (via && !out.get(k).via.includes(via)) out.get(k).via.push(via);
   };
   if (user.role === 'teacher') {
+    // A teacher who isn't checked yet (or is suspended) can only talk to the onlinetuitionzm team
+    if (!teacherChecked(user)) return [];
     const mine = await Tutorial.find({ teacher: user._id }).select('_id title');
     const enr = await Enrollment.find({ tutorial: { $in: mine.map((t) => t._id) }, status: 'active' }).populate('student', `${PEOPLE} disabled deletedAt`).populate('tutorial', 'title');
     const studentIds = enr.map((e) => e.student?._id).filter(Boolean);
@@ -46,7 +49,7 @@ async function contactsFor(user) {
   } else if (user.role === 'student' || user.role === 'parent') {
     const students = user.role === 'student' ? [user._id] : user.children || [];
     const enr = await activeEnrollments({ student: { $in: students } });
-    const teachers = await User.find({ _id: { $in: enr.map((e) => e.tutorial?.teacher).filter(Boolean) } }).select(`${PEOPLE} disabled deletedAt`);
+    const teachers = await User.find({ _id: { $in: enr.map((e) => e.tutorial?.teacher).filter(Boolean) }, ...CHECKED_FILTER }).select(`${PEOPLE} disabled deletedAt`);
     for (const e of enr) add(teachers.find((t) => id(t) === id(e.tutorial?.teacher)), e.tutorial?.title);
   }
   return [...out.values()];
@@ -54,7 +57,10 @@ async function contactsFor(user) {
 
 /** Tuitions whose class board this user can read, and whether they may post on it. */
 async function classBoards(user) {
-  if (user.role === 'teacher') return (await Tutorial.find({ teacher: user._id }).select('_id title')).map((t) => ({ tutorial: t, canPost: true }));
+  if (user.role === 'teacher') {
+    if (!teacherChecked(user)) return [];
+    return (await Tutorial.find({ teacher: user._id, published: true }).select('_id title')).map((t) => ({ tutorial: t, canPost: true }));
+  }
   if (user.role === 'admin') return [];
   const students = user.role === 'student' ? [user._id] : user.children || [];
   const enr = await activeEnrollments({ student: { $in: students } });
@@ -183,6 +189,7 @@ router.post('/conversations', sendLimiter, async (req, res) => {
     conv = await Conversation.findOne({ kind: 'support', participants: me._id });
     if (!conv) conv = await Conversation.create({ kind: 'support', participants: [me._id] });
   } else if (req.body.classOf) {
+    if (!teacherChecked(me)) throw new HttpError(403, 'Class notices open once your class is live');
     const t = await Tutorial.findOne({ _id: req.body.classOf, teacher: me._id });
     if (!t) throw new HttpError(403, 'Only the teacher can post class notices');
     conv = await Conversation.findOne({ kind: 'class', tutorial: t._id });

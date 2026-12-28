@@ -30,7 +30,12 @@ function TeacherHub({ tests, filter }) {
         {mine.length > 0 && <Link className="btn btn-primary btn-sm" to="/tests/new">+ New test</Link>}
       </div>
       <p className="hint practice-note">Tests are practice for your students. Please don't describe them as official exams, and only use past papers you have the right to share.</p>
-      {!tests.length && <p className="empty">No tests yet. Create a quiz or an exam for one of your tuitions.</p>}
+      {!tests.length && (
+        <div className="empty">
+          {mine.length ? <>No tests yet. Create a practice quiz for one of your tuitions. <Link className="btn btn-primary btn-sm" to="/tests/new">Create a test</Link></>
+            : <>Tests belong to a tuition. Set up a class first, then add practice quizzes to it. <Link className="btn btn-primary btn-sm" to="/teach/new">Set up a class</Link></>}
+        </div>
+      )}
       <div className="list">
         {tests.map((t) => (
           <div key={t._id} className="list-row">

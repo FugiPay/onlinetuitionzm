@@ -16,10 +16,12 @@ export async function needsYou() {
     Conversation.find({ kind: 'support', lastSender: { $nin: admins, $ne: null } }).populate('participants', 'name role').sort({ lastMessageAt: 1 }).limit(50).lean(),
   ]);
   const ready = stages.filter((s) => s.stage === 'ready_for_review');
-  const unpaidDocsPending = stages.filter((s) => s.stage === 'documents_missing');
+  const nrcPending = stages.filter((s) => s.stage === 'nrc_missing');
   return {
-    teachersReady: ready.map((s) => ({ _id: s.t._id, name: s.t.name, checksDone: s.checksDone, since: s.t.updatedAt })),
-    teachersWaitingForDocuments: unpaidDocsPending.length,
+    // NRC is in: check it and call them; their class goes live on approval
+    teachersReady: ready.map((s) => ({ _id: s.t._id, name: s.t.name, checksDone: s.checksDone, since: s.t.updatedAt, classesWaiting: s.tuitions.waitingForCheck, tuitions: s.tuitions.total })),
+    teachersWaitingForDocuments: nrcPending.length,
+    feesOverdue: stages.filter((s) => s.feeOverdue).map((s) => ({ _id: s.t._id, name: s.t.name, dueSince: s.feeDueSince })),
     refundsProcessing: refundsProcessing.map((p) => ({ _id: p._id, amount: p.amount, currency: p.currency, at: p.refund?.at })),
     openFlags: flags,
     unansweredSupport: support.map((c) => {

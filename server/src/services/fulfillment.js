@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import { verifyTransaction } from './flutterwave.js';
 import { config } from '../config.js';
 import { addMonth } from './billing.js';
+import { markFeeDueOnFirstStudent } from './teacherFee.js';
 
 /**
  * Verifies a payment with Flutterwave and, if it really succeeded for the
@@ -48,7 +49,9 @@ export async function confirmPayment({ txRef, transactionId }) {
   if (updated.purpose === 'teacher_onboarding') {
     // Since 1.26 the fee comes after approval, so paying it activates the account.
     // (A fee paid under the old order, before review, leaves the teacher in review.)
-    await User.updateOne({ _id: updated.user, teacherStatus: 'awaiting_fee' }, { teacherStatus: 'active' });
+    // Since 1.28 the fee doesn't change what a teacher can do; it just settles what they owe
+    await User.updateOne({ _id: updated.user }, { teacherFeePaidAt: new Date() });
+    await User.updateOne({ _id: updated.user, teacherStatus: { $in: ['awaiting_fee'] } }, { teacherStatus: 'active' });
     await User.updateOne({ _id: updated.user, teacherStatus: 'pending_payment' }, { teacherStatus: 'pending_approval' });
   } else if (updated.purpose === 'enrollment') {
     const before = await Enrollment.findById(updated.enrollment);
@@ -65,6 +68,8 @@ export async function confirmPayment({ txRef, transactionId }) {
       set.paidUntil = updated.periodEnd;
     }
     await Enrollment.updateOne({ _id: updated.enrollment }, set);
+    // A teacher's first paying student makes their onboarding fee due
+    if (updated.teacher && updated.amount > 0) await markFeeDueOnFirstStudent(updated.teacher).catch((e) => console.error('Fee due failed:', e.message));
     if (!wasActive && before) await Tutorial.updateOne({ _id: before.tutorial }, { $inc: { enrolledCount: 1 } });
   }
   return { ok: true, payment: updated };

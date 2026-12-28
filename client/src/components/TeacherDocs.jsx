@@ -30,16 +30,18 @@ async function upload(kind, file) {
 }
 
 const SLOTS = [
-  ['nrc', 'Your NRC', 'A clear photo of the front and back of your National Registration Card.'],
-  ['qualification', 'A qualification', 'Your teaching certificate, diploma or degree.'],
-  ['experience', 'Or proof of experience', 'If you have no qualification: a letter from a school, or a reference, showing your teaching experience.'],
+  ['nrc', 'Your NRC (needed before your class goes live)', 'A clear photo of the front and back of your National Registration Card.'],
+  ['qualification', 'A qualification (can follow later)', 'Your teaching certificate, diploma or degree.'],
+  ['experience', 'Or proof of experience (can follow later)', 'If you have no qualification: a letter from a school, or a reference, showing your teaching experience.'],
 ];
 
 /** Lets a teacher upload their NRC and a qualification or proof of experience. */
-export default function TeacherDocs({ compact = false, onStatus }) {
+export default function TeacherDocs({ compact = false, quiet = false, onStatus, onNrc }) {
   const { data, reload } = useApi('/teacher-docs/mine');
   const ready = Boolean(data && data.documents.some((d) => d.kind === 'nrc') && data.documents.some((d) => d.kind === 'qualification' || d.kind === 'experience'));
+  const nrc = Boolean(data && data.documents.some((d) => d.kind === 'nrc'));
   useEffect(() => { if (data) onStatus?.(ready); }, [data, ready, onStatus]);
+  useEffect(() => { if (data) onNrc?.(nrc); }, [data, nrc, onNrc]);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const inputs = useRef({});
@@ -60,10 +62,10 @@ export default function TeacherDocs({ compact = false, onStatus }) {
     reload();
   }
 
-  return (
-    <div className={`teacher-docs ${compact ? 'compact' : ''}`}>
-      <h3 className="mt0">{complete ? '✓ Your documents are in' : 'Upload your documents'}</h3>
-      <p className="small muted">Only the onlinetuitionzm team can see these. They're stored privately and deleted 90 days after we decide on your application. Photos or PDFs up to 4 MB.</p>
+  if (quiet && (complete || data.checksDone)) return null;
+  const body = (
+    <>
+      <p className="small muted">Only the onlinetuitionzm team can see these. They're stored privately and deleted 90 days after our check. Photos or PDFs up to 4 MB.</p>
       <div className="doc-slots">
         {SLOTS.map(([kind, title, hint]) => {
           const docs = data.documents.filter((d) => d.kind === kind);
@@ -81,6 +83,20 @@ export default function TeacherDocs({ compact = false, onStatus }) {
         })}
       </div>
       {err && <p className="alert">{err}</p>}
+    </>
+  );
+  if (quiet) {
+    return (
+      <details className="teacher-docs quiet card">
+        <summary><b>Documents:</b> please send your qualification or proof of experience when you can</summary>
+        {body}
+      </details>
+    );
+  }
+  return (
+    <div className={`teacher-docs ${compact ? 'compact' : ''}`}>
+      {!compact && <h3 className="mt0">{complete ? '✓ Your documents are in' : 'Upload your documents'}</h3>}
+      {body}
     </div>
   );
 }

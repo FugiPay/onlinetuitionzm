@@ -9,6 +9,7 @@ import { getSetting, setSetting } from '../models/Setting.js';
 import { HttpError } from '../utils.js';
 import { days, first, parentStages, REMINDER_LIMITS, sendReminder, teacherStages, TEMPLATES } from '../services/operator.js';
 import { needsYou } from '../services/needsYou.js';
+import { FEE_GRACE_DAYS } from '../services/teacherFee.js';
 
 /**
  * Operator access: a narrow key for an assistant that runs the daily follow-ups.
@@ -36,7 +37,7 @@ router.use(async (req, _res, next) => {
 
 const opLog = (action, { id, summary }) => AdminLog.create({ actor: 'Operator', action, targetType: id ? 'user' : undefined, targetId: id, summary }).catch((e) => console.error('Operator log failed:', e.message));
 
-const TEACHER_STAGES = ['email_unconfirmed', 'documents_missing', 'ready_for_review', 'approved_fee_unpaid', 'approved_no_payout', 'approved_no_tuition', 'active', 'rejected', 'suspended', 'blocked'];
+const TEACHER_STAGES = ['email_unconfirmed', 'no_tuition_yet', 'nrc_missing', 'ready_for_review', 'approved_no_payout', 'live_no_students', 'active', 'rejected', 'suspended', 'blocked'];
 
 // New sign-ups per day (Lusaka time) by role, from ?since=YYYY-MM-DD (default: 14 days ago, at most 180 days)
 async function signupsByDay(sinceParam) {
@@ -78,7 +79,12 @@ router.get('/summary', async (req, res) => {
         stage: s.stage,
         daysInStage: days(s.t.updatedAt),
         daysSinceSignup: days(s.t.createdAt),
-        documentsMissing: !s.docsComplete,
+        nrcSent: s.hasNrc,
+        qualificationMissing: s.qualificationMissing,
+        tuitions: s.tuitions,
+        feeDue: s.feeDue,
+        feeOverdue: s.feeOverdue,
+        feeDueSince: s.feeDueSince,
         checksDone: s.checksDone,
         remindersOff: s.t.emailReminders === false,
         lastReminder: s.lastReminder ? { template: s.lastReminder.template, daysAgo: days(s.lastReminder.at) } : null,
@@ -101,7 +107,8 @@ router.get('/summary', async (req, res) => {
   res.json({
     generatedAt: new Date(),
     teachers,
-    olderApprovedTeachersMissingDocuments: stages.filter((s) => s.olderApprovedMissingDocs).length,
+    approvedButNotChecked: stages.filter((s) => s.t.teacherStatus === 'active' && !(s.t.teacherChecks?.nrc && s.t.teacherChecks?.call)).length, // shown in the pre-check stages; classes hidden
+    feeGraceDays: FEE_GRACE_DAYS,
     parents: parentBuckets,
     students: { total: studentsTotal, enrolled: studentsEnrolled },
     adminQueue: {

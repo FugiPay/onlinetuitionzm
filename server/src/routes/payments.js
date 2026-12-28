@@ -6,14 +6,15 @@ import { createCheckout, isValidWebhook, newTxRef } from '../services/flutterwav
 import { confirmPayment } from '../services/fulfillment.js';
 import { config } from '../config.js';
 import { HttpError } from '../utils.js';
+import { feeSettled } from '../services/teacherFee.js';
 
 const router = Router();
 
 // Teacher pays the one-off onboarding fee
 router.post('/teacher-onboarding', requireAuth, requireRole('teacher'), async (req, res) => {
-  if (req.user.teacherStatus !== 'awaiting_fee') {
-    throw new HttpError(409, req.user.teacherStatus === 'active' ? 'Your onboarding fee is already paid' : 'The onboarding fee is paid after your application is approved');
-  }
+  if (feeSettled(req.user)) throw new HttpError(409, req.user.teacherFeeWaivedAt ? "You don't need to pay the onboarding fee" : 'Your onboarding fee is already paid');
+  if (req.user.teacherStatus !== 'active' && !req.user.teacherFeeDueAt) throw new HttpError(409, 'Nothing to pay yet. The onboarding fee is due once your first student pays.');
+  if (['rejected', 'suspended'].includes(req.user.teacherStatus)) throw new HttpError(409, 'Please contact us about your account');
   requireVerifiedEmail(req.user);
   const payment = await Payment.create({
     user: req.user._id,

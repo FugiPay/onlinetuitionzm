@@ -8,6 +8,7 @@ import Payment from '../models/Payment.js';
 import OperatorReminder from '../models/OperatorReminder.js';
 import { sendEmail, simpleEmail } from './email.js';
 import { sendEmailCheck } from './verification.js';
+import { feeDue, feeOverdue, feePauseDate, FEE_GRACE_DAYS } from './teacherFee.js';
 import { HttpError } from '../utils.js';
 
 export const REMINDER_LIMITS = { minDaysBetween: 3, maxPerStage: 2, maxPerDay: 20 };
@@ -19,11 +20,11 @@ const days = (d) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / DAY) 
 
 /** Where each teacher is in joining. Returns one entry per teacher, keyed by id. */
 export async function teacherStages() {
-  const teachers = await User.find({ role: 'teacher', deletedAt: null }).select('name teacherFeeWaivedAt teacherStatus verificationRequired emailVerifiedAt payout.subaccountId teacherChecks disabled createdAt updatedAt emailReminders signupSource').lean();
+  const teachers = await User.find({ role: 'teacher', deletedAt: null }).select('name teacherFeeWaivedAt teacherFeePaidAt teacherFeeDueAt teacherStatus verificationRequired emailVerifiedAt payout.subaccountId teacherChecks disabled createdAt updatedAt emailReminders signupSource').lean();
   const ids = teachers.map((t) => t._id);
   const [docs, tuitions, reminders, fees] = await Promise.all([
     TeacherDocument.aggregate([{ $match: { teacher: { $in: ids } } }, { $group: { _id: '$teacher', kinds: { $addToSet: '$kind' } } }]),
-    Tutorial.aggregate([{ $match: { teacher: { $in: ids } } }, { $group: { _id: '$teacher', n: { $sum: 1 } } }]),
+    Tutorial.aggregate([{ $match: { teacher: { $in: ids } } }, { $group: { _id: '$teacher', n: { $sum: 1 }, live: { $sum: { $cond: ['$published', 1, 0] } }, waiting: { $sum: { $cond: ['$readyToPublish', 1, 0] } }, students: { $sum: '$enrolledCount' } } }]),
     OperatorReminder.aggregate([{ $match: { user: { $in: ids } } }, { $sort: { createdAt: 1 } }, { $group: { _id: '$user', last: { $last: '$createdAt' }, lastTemplate: { $last: '$template' }, list: { $push: '$template' } } }]),
     Payment.aggregate([
       { $match: { user: { $in: ids }, purpose: 'teacher_onboarding' } },
@@ -33,22 +34,26 @@ export async function teacherStages() {
   ]);
   const feeOf = new Map(fees.map((d) => [String(d._id), d]));
   const kindsOf = new Map(docs.map((d) => [String(d._id), d.kinds]));
-  const tuitionsOf = new Map(tuitions.map((d) => [String(d._id), d.n]));
+  const tuitionsOf = new Map(tuitions.map((d) => [String(d._id), d]));
   const remOf = new Map(reminders.map((d) => [String(d._id), d]));
   return teachers.map((t) => {
     const k = kindsOf.get(String(t._id)) || [];
-    const docsComplete = k.includes('nrc') && (k.includes('qualification') || k.includes('experience'));
+    const hasNrc = k.includes('nrc');
+    const hasQualification = k.includes('qualification') || k.includes('experience');
+    const docsComplete = hasNrc && hasQualification;
     const c = t.teacherChecks || {};
     const checksDone = Boolean(c.nrc && c.qualification && c.call);
+    const tu = tuitionsOf.get(String(t._id)) || { n: 0, live: 0, waiting: 0, students: 0 };
+    // Since 1.28: sign up -> prepare a class -> send NRC -> NRC check and call (class goes live) -> payout -> students
     let stage;
     if (t.disabled) stage = 'blocked';
     else if (t.teacherStatus === 'rejected') stage = 'rejected';
     else if (t.teacherStatus === 'suspended') stage = 'suspended';
-    else if (['pending_approval', 'pending_payment'].includes(t.teacherStatus)) {
-      stage = t.verificationRequired && !t.emailVerifiedAt ? 'email_unconfirmed' : docsComplete ? 'ready_for_review' : 'documents_missing';
-    } else if (t.teacherStatus === 'awaiting_fee') stage = 'approved_fee_unpaid';
-    else if (!t.payout?.subaccountId) stage = 'approved_no_payout';
-    else if (!tuitionsOf.get(String(t._id))) stage = 'approved_no_tuition';
+    else if (t.teacherStatus !== 'active' || !(c.nrc && c.call)) {
+      stage = t.verificationRequired && !t.emailVerifiedAt ? 'email_unconfirmed' : !tu.n ? 'no_tuition_yet' : !hasNrc ? 'nrc_missing' : 'ready_for_review';
+    } else if (!t.payout?.subaccountId) stage = 'approved_no_payout';
+    else if (!tu.n) stage = 'no_tuition_yet';
+    else if (!tu.students) stage = 'live_no_students';
     else stage = 'active';
     const r = remOf.get(String(t._id));
     const f = feeOf.get(String(t._id));
@@ -56,7 +61,13 @@ export async function teacherStages() {
       // Onboarding-fee checkouts: started, abandoned (pending), failed or paid. A "pending" one older than a day was almost always abandoned.
       feePayment: f ? { attempts: f.attempts, firstStartedAt: f.first, lastStartedAt: f.last, lastStatus: f.lastStatus, lastError: f.lastError || null, paid: Boolean(f.paid) } : null,
       feeWaived: Boolean(t.teacherFeeWaivedAt),
-      t, stage, docsComplete, checksDone,
+      t, stage, docsComplete, checksDone, hasNrc, hasQualification,
+      tuitions: { total: tu.n, live: tu.live, waitingForCheck: tu.waiting, students: tu.students },
+      // Flags that don't block teaching at first
+      qualificationMissing: !hasQualification && !c.qualification,
+      feeDue: feeDue(t),
+      feeOverdue: feeOverdue(t),
+      feeDueSince: t.teacherFeeDueAt || null,
       // Approved before the checks began, and hasn't sent documents yet
       olderApprovedMissingDocs: t.teacherStatus === 'active' && !checksDone && !docsComplete,
       lastReminder: r ? { at: r.last, template: r.lastTemplate } : null,
@@ -80,6 +91,7 @@ export async function parentStages() {
 // ---------- Reminder templates (fixed wording; the operator can't change it) ----------
 
 const url = (path) => `${config.clientUrl}${path}`;
+const askUs = () => `Questions? Reply to this email or write to ${config.contact.email}.`;
 export const TEMPLATES = {
   email_unconfirmed: {
     label: 'Confirm your email',
@@ -91,31 +103,31 @@ export const TEMPLATES = {
       text: `The site's standard email-confirmation message to ${first(user)}, with a fresh 48-hour link. Same wording as at sign-up.`,
     }),
   },
-  documents_missing: {
-    label: 'Upload your documents',
-    fits: (s) => s.stage === 'documents_missing' || s.olderApprovedMissingDocs,
-    subject: 'Please upload your documents to onlinetuitionzm',
+  prepare_first_class: {
+    label: 'Prepare your first class',
+    fits: (s) => s.stage === 'no_tuition_yet',
+    subject: 'Set up your first class on onlinetuitionzm',
     mail: (user) => simpleEmail({
       name: first(user),
-      intro: 'We check every teacher before they teach on onlinetuitionzm. Please upload a photo of your NRC and a qualification or proof of teaching experience from your teacher space. Then our team has a short call with you, and you pay the onboarding fee only once you are approved. Only our team can see your documents, and they are deleted 90 days after our decision.',
-      buttonText: 'Upload my documents',
-      url: url('/dashboard'),
-      outro: `Questions? Reply to this email or write to ${config.contact.email}.`,
+      intro: "Thanks for joining onlinetuitionzm as a teacher. You can set up your first class straight away: choose the subject and grade, your weekly class times and your price, and add your Zoom, Google Meet or Teams link. There's nothing to pay to start.",
+      buttonText: 'Set up my first class',
+      url: url('/teach/new'),
+      outro: askUs(),
     }),
   },
-  approved_fee_unpaid: {
-    label: 'Pay the fee to start teaching',
-    fits: (s) => s.stage === 'approved_fee_unpaid',
-    subject: "You're approved: one last step to teach on onlinetuitionzm",
+  send_nrc: {
+    label: 'Send your NRC so families can see your class',
+    fits: (s) => s.stage === 'nrc_missing',
+    subject: 'One step to make your class visible to families',
     mail: (user) => simpleEmail({
       name: first(user),
-      intro: `Your application to teach on onlinetuitionzm is approved. The last step is the one-off onboarding fee of ${config.currency} ${config.teacherOnboardingFee}, by mobile money or card. As soon as it's paid, you can create tuitions and take students.`,
-      buttonText: 'Pay the fee and get started',
+      intro: "Your class is ready. Families can see it as soon as we've checked your NRC and had a short phone call with you. Please upload a photo of your NRC from your teacher space. Only our team can see it, and it's deleted 90 days after our check.",
+      buttonText: 'Upload my NRC',
       url: url('/dashboard'),
-      outro: `If the payment didn't go through, or you have questions, reply to this email or write to ${config.contact.email}.`,
+      outro: askUs(),
     }),
   },
-  approved_no_payout: {
+  add_payout: {
     label: 'Add a payout account',
     fits: (s) => s.stage === 'approved_no_payout',
     subject: 'Add your payout account so students can pay you',
@@ -124,21 +136,35 @@ export const TEMPLATES = {
       intro: "You're approved to teach on onlinetuitionzm. Add your mobile money or bank account so student payments reach you. It only takes a minute.",
       buttonText: 'Add my payout account',
       url: url('/dashboard/payouts'),
-      outro: `Questions? Reply to this email or write to ${config.contact.email}.`,
+      outro: askUs(),
     }),
   },
-  approved_no_tuition: {
-    label: 'Create your first tuition',
-    fits: (s) => s.stage === 'approved_no_tuition',
-    subject: 'Create your first tuition on onlinetuitionzm',
+  send_qualification: {
+    label: 'Send your qualification or proof of experience',
+    fits: (s) => s.qualificationMissing && s.hasNrc && !['rejected', 'suspended', 'blocked', 'email_unconfirmed'].includes(s.stage),
+    subject: 'Please send your qualification or proof of experience',
     mail: (user) => simpleEmail({
       name: first(user),
-      intro: "Your teacher account is ready. Create your first tuition so students and parents can find you and join:",
-      steps: ['Choose the subject and grade.', 'Set your weekly class times and your price.', 'Add your Zoom, Google Meet or Teams link, then share your tuition page.'],
-      buttonText: 'Create my first tuition',
-      url: url('/teach/new'),
-      outro: `Questions? Reply to this email or write to ${config.contact.email}.`,
+      intro: 'Thanks for sending your NRC. When you can, please also upload your teaching certificate, diploma or degree, or a letter or reference showing your teaching experience. Only our team can see it.',
+      buttonText: 'Upload it',
+      url: url('/dashboard'),
+      outro: askUs(),
     }),
+  },
+  pay_fee: {
+    label: 'Pay the onboarding fee',
+    fits: (s) => s.feeDue,
+    subject: 'Your onboarding fee is due',
+    mail: (user) => {
+      const when = feePauseDate(user)?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Lusaka' });
+      return simpleEmail({
+        name: first(user),
+        intro: `You have paying students on onlinetuitionzm, so the one-off onboarding fee of ${config.currency} ${config.teacherOnboardingFee} is now due.${FEE_GRACE_DAYS > 0 && when ? ` If it isn't paid by ${when}, your classes stop taking new students until it is. Students who have already paid keep all their classes.` : ''}`,
+        buttonText: `Pay ${config.currency} ${config.teacherOnboardingFee}`,
+        url: url('/dashboard/payments'),
+        outro: askUs(),
+      });
+    },
   },
 };
 

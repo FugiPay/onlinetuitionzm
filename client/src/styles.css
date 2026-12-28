@@ -688,3 +688,20 @@ a.bubble:hover, a.bubble:focus-visible { box-shadow: 0 0 0 3px var(--sun), var(-
 }
 .trow .status { text-transform: none; margin-left: .3rem; }
 .trow-facts .wide { grid-column: span 2; } @media (max-width: 600px) { .trow-facts .wide { grid-column: auto; } }
+.teacher-docs.quiet { padding: .8rem 1rem; margin-bottom: 1rem; } .teacher-docs.quiet summary { cursor: pointer; }
+
+/* Next-step bar and fee box (1.28) */
+.next-step { display: flex; align-items: center; gap: .8rem 1rem; flex-wrap: wrap; background: #fffbeb; border: 1px solid #fcd34d; border-left: 5px solid #f59e0b; border-radius: 14px; padding: .8rem 1rem; margin: 0 0 1rem; }
+.next-step.wait { background: #eff6ff; border-color: #bfdbfe; border-left-color: #3b82f6; }
+.next-step.alert { background: #fef2f2; border-color: #fecaca; border-left-color: #b42318; }
+.next-step.muted { background: var(--card); border-color: var(--line); border-left-color: var(--line); }
+.next-step .grow { flex: 1 1 16rem; min-width: 0; }
+.next-step-label { display: inline-block; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #92400e; margin-right: .5rem; }
+.next-step.wait .next-step-label { color: #1d4ed8; }
+.next-step-action { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.fee-box { margin-bottom: 1rem; display: flex; gap: .6rem 1rem; align-items: center; flex-wrap: wrap; }
+.empty .btn { margin-left: .5rem; vertical-align: middle; }
+.status.failed { background: #fee2e2; color: #991b1b; }
+.status.pending { background: var(--sunsoft); }
+.review-decide { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.footer-grid .brand { overflow-wrap: normal; white-space: nowrap; } @media (max-width: 760px) { .footer-grid > div:first-child { grid-column: 1 / -1; } }

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, DAYS } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useFeatures } from '../features.js';
+import { isChecked } from '../components/NextStep.jsx';
 
 const GRADES = Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`);
 const EMPTY = {
@@ -39,7 +40,7 @@ export default function TutorialEditor() {
     setError('');
     const body = {
       title: t.title, subject: t.subject, gradeLevel: t.gradeLevel, description: t.description,
-      price: Number(t.price), billing: t.billing || 'monthly', capacity: Number(t.capacity), meetingLink: t.meetingLink, published: t.published,
+      price: Number(t.price), billing: t.billing || 'monthly', capacity: Number(t.capacity), meetingLink: t.meetingLink, published: t.published || t.readyToPublish,
       ...(t.billing === 'term' && { startDate: t.startDate, endDate: t.endDate }),
       schedule: t.schedule.map((s) => ({ ...s, day: Number(s.day), durationMins: Number(s.durationMins) })),
       videos: t.videos.filter((v) => v.title && v.url),
@@ -123,7 +124,8 @@ export default function TutorialEditor() {
         {Number(t.price) > 0 && t.published && !user.payout?.subaccountId && (
           <p className="alert">Paid tuitions need a payout account before students can see them. <Link to="/dashboard/payouts">Add one</Link>, or untick "Visible to students" to save a draft.</p>
         )}
-        <label className="check"><input type="checkbox" checked={t.published} onChange={(e) => set('published', e.target.checked)} /> Visible to students</label>
+        <label className="check"><input type="checkbox" checked={t.published} onChange={(e) => set('published', e.target.checked)} /> {isChecked(user) ? 'Visible to students' : "Publish as soon as I'm checked"}</label>
+        {!isChecked(user) && <p className="hint">Families can't see your class until we've checked your NRC and had a short call with you. Tick this and it goes live straight after.</p>}
         {error && <p className="alert">{error}</p>}
         <button className="btn btn-primary btn-lg block" disabled={saving}>{saving ? 'Saving…' : 'Save tuition'}</button>
       </form>

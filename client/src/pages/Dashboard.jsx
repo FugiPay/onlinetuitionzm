@@ -11,6 +11,7 @@ import ExamHub from './ExamHub.jsx';
 import TeacherReviews from './TeacherReviews.jsx';
 import { tintFor } from '../components/TutorialCard.jsx';
 import TeacherDocs from '../components/TeacherDocs.jsx';
+import NextStep, { ContactTeamButton, isChecked, PayFeeButton } from '../components/NextStep.jsx';
 import { ROLE_THEMES } from '../themes.js';
 
 const TITLES = /^(mr|mrs|ms|miss|dr|prof|sir|madam)\.?$/i;
@@ -47,10 +48,10 @@ export default function Dashboard() {
           <p className="eyebrow">{theme.space}</p>
           <h1><span className="dash-mascot" aria-hidden>{theme.emoji}</span> Hi, {firstName(user.name)}</h1>
         </div>
-        {isTeacher && user.teacherStatus === 'active' && <Link className="btn btn-primary" to="/teach/new">+ New tuition</Link>}
+        {isTeacher && !['rejected', 'suspended'].includes(user.teacherStatus) && <Link className="btn btn-primary" to="/teach/new">+ New tuition</Link>}
         {!isTeacher && <Link className="btn btn-primary" to="/tuitions">Find tuition</Link>}
       </div>
-      <EmailCheckBanner />
+      {isTeacher ? <NextStep /> : <EmailCheckBanner />}
       <nav className="tabs">
         <NavLink end to="/dashboard">{isTeacher ? 'My tuitions' : isParent ? 'My children' : 'My classes'}</NavLink>
         <NavLink to="/dashboard/timetable">Timetable</NavLink>
@@ -94,7 +95,7 @@ function StudentHome() {
         </div>
       ))}
       {!active.length && (
-        <div className="empty">You haven't joined a tuition yet. <Link to="/tuitions">Browse tuitions →</Link></div>
+        <div className="empty">You haven't joined a tuition yet. Find one for your subject and grade, and your classes show here. <Link className="btn btn-primary btn-sm" to="/tuitions">Find a tuition</Link></div>
       )}
       <div className="list">
         {active.map(({ _id, tutorial: t }) => (
@@ -128,97 +129,36 @@ function StudentHome() {
 function TeacherHome() {
   const { user, checks } = useAuth();
   const { data } = useApi('/tutorials/mine');
-  const fees = useApi('/fees').data;
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
   const [openId, setOpenId] = useState(null);
-  const [docsDone, setDocsDone] = useState(false);
-
-  async function payFee() {
-    setBusy(true);
-    setErr('');
-    try {
-      const { checkoutUrl } = await api('/payments/teacher-onboarding', { method: 'POST' });
-      window.location.assign(checkoutUrl);
-    } catch (e) {
-      setErr(e.message);
-      setBusy(false);
-    }
-  }
+  const [hasNrc, setHasNrc] = useState(null);
 
   if (user.teacherStatus === 'rejected' || user.teacherStatus === 'suspended') {
     return (
       <div className="activate card">
         <h2>{user.teacherStatus === 'rejected' ? 'Your application was not approved' : 'Your teacher account is suspended'}</h2>
         {user.teacherReviewNote && <p>{user.teacherReviewNote}</p>}
-        <p className="muted">Please contact onlinetuitionzm if you have questions.</p>
-      </div>
-    );
-  }
-  if (user.teacherStatus !== 'active') {
-    // Since 1.26: confirm email -> documents -> check and call -> approval -> fee -> teach
-    const approved = user.teacherStatus === 'awaiting_fee';
-    const emailDone = !(checks.email && user.verificationRequired && !user.emailVerifiedAt);
-    const steps = [
-      ['email', 'Confirm your email address', emailDone || approved,
-        <>We sent a link to <b>{user.email}</b>. Can't find it? Check your spam folder, or press <b>Send it again</b> in the yellow notice above. Already clicked it? <button type="button" className="linklike" onClick={() => window.location.reload()}>Refresh this page</button>.</>],
-      ['docs', 'Upload your NRC and a qualification or proof of experience', docsDone || approved, <TeacherDocs compact onStatus={setDocsDone} />],
-      ['review', 'Our team checks your documents and has a short call with you', approved,
-        <>We'll call you on <b>{user.phone || 'the phone number on your account'}</b>{user.phone ? '' : <> (<Link to="/dashboard/settings">add one in Settings</Link>)</>}. This usually takes a few days.</>],
-      ['fee', `Once approved, pay the one-off onboarding fee${fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''}`, false,
-        <>
-          <button className="btn btn-sun btn-lg" disabled={busy} onClick={payFee}>{busy ? 'Opening checkout…' : 'Pay onboarding fee'}</button>
-          {err && <p className="alert">{err}</p>}
-          <p className="muted small">Mobile money or card. If you can't pay or it doesn't go through, message us from Messages.</p>
-        </>],
-      ['teach', 'Create your tuitions and take students', false, null],
-    ];
-    const now = steps.findIndex((x) => !x[2]);
-    return (
-      <div className="activate card">
-        {approved ? (
-          <>
-            <div className="big-emoji">🎉</div>
-            <h2>You're approved! One last step</h2>
-            <p>Pay the one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} and your teacher account is active straight away.</p>
-          </>
-        ) : (
-          <>
-            <h2>Your application to teach</h2>
-            <p>Before approving a teacher we check their NRC and a qualification or proof of experience, and have a short phone call with them. You pay the onboarding fee only after you're approved.</p>
-          </>
-        )}
-        <ol className="steps-list">
-          {steps.map(([key, title, done, body], i) => (
-            <li key={key} className={done ? 'done' : i === now ? 'now' : ''}>
-              <b>{done ? '✓ ' : ''}{title}</b>
-              {/* Documents stay visible after upload so teachers can add or remove files */}
-              {(i === now || (key === 'docs' && !approved)) && body && <div className="step-body">{body}</div>}
-            </li>
-          ))}
-        </ol>
-        {!approved && <p className="muted small">Meanwhile you can <Link to="/dashboard/payouts">set up your payout account</Link>, so you're ready to get paid.</p>}
+        <p className="muted">Questions? Message the onlinetuitionzm team.</p>
+        <ContactTeamButton className="btn btn-outline" />
       </div>
     );
   }
   if (!data) return <p className="muted">Loading…</p>;
+  const checked = isChecked(user);
   const c = user.teacherChecks || {};
-  const checksBanner = !(c.nrc && c.qualification && c.call) && (
-    <div className="card checks-due">
-      <b>Please send us your documents.</b> We now check every teacher's NRC and a qualification or proof of experience, and have a short phone call with them. You joined before this started, so please upload yours; your account stays open meanwhile.
-      <TeacherDocs compact />
-    </div>
-  );
-  const payoutBanner = !user.payout?.subaccountId && (
-    <div className="notice">
-      <b>Add your mobile money or bank account</b> so students can pay for your tuitions and your earnings reach you.
-      <Link className="btn btn-sun btn-sm" to="/dashboard/payouts">Add payout account</Link>
-    </div>
-  );
-  if (!data.tutorials.length) return <>{checksBanner}{payoutBanner}<div className="empty">No tuitions yet. <Link to="/teach/new">Create your first one →</Link></div></>;
-  return (
-    <>
-    {checksBanner}{payoutBanner}
+  const emailDone = !(checks.email && user.verificationRequired && !user.emailVerifiedAt);
+  const hasClass = data.tutorials.length > 0;
+
+  // Since 1.28: start straight away. Classes stay hidden from families until the NRC check and call.
+  const steps = [
+    ['email', 'Confirm your email address', emailDone, null],
+    ['class', 'Set up your first class', hasClass, <Link className="btn btn-sun btn-sm" to="/teach/new">Set up a class</Link>],
+    ['nrc', 'Upload your NRC', Boolean(hasNrc) || c.nrc, null],
+    ['call', 'We check your NRC and give you a short call. Then your class goes live.', false,
+      <>We'll call you on <b>{user.phone || 'the phone number on your account'}</b>{user.phone ? '' : <> (<Link to="/dashboard/settings">add one in Settings</Link>)</>}. Questions? <ContactTeamButton className="linklike">Message us</ContactTeamButton></>],
+  ];
+  const now = steps.findIndex((x) => !x[2]);
+
+  const myClasses = hasClass ? (
     <div className="list">
       {data.tutorials.map((t) => (
         <div key={t._id} className="list-block">
@@ -228,19 +168,45 @@ function TeacherHome() {
               <Link to={`/tuitions/${t._id}`}><b>{t.title}</b></Link>
               <div className="muted small">
                 {t.subject} · {t.gradeLevel} · {priceLabel(t)} · {t.enrolledCount}/{t.capacity} students
-                {!t.published && ' · Hidden'}
+                {t.readyToPublish ? <b className="warn-text"> · Goes live once you're checked</b> : !t.published && ' · Hidden (not published)'}
               </div>
             </div>
-            <button className="btn btn-ghost btn-sm" onClick={() => setOpenId(openId === t._id ? null : t._id)}>
-              {openId === t._id ? 'Hide students' : 'Students'}
-            </button>
-            <Link className="btn btn-ghost btn-sm" to={`/live/${t._id}`}>Classroom</Link>
+            {checked && (
+              <button className="btn btn-ghost btn-sm" onClick={() => setOpenId(openId === t._id ? null : t._id)}>
+                {openId === t._id ? 'Hide students' : 'Students'}
+              </button>
+            )}
+            {checked && <Link className="btn btn-ghost btn-sm" to={`/live/${t._id}`}>Classroom</Link>}
             <Link className="btn btn-outline btn-sm" to={`/teach/${t._id}`}>Edit</Link>
           </div>
           {openId === t._id && <StudentList id={t._id} />}
         </div>
       ))}
     </div>
+  ) : checked ? (
+    <div className="empty">No tuitions yet. <Link className="btn btn-primary btn-sm" to="/teach/new">Create your first tuition</Link></div>
+  ) : null;
+
+  return (
+    <>
+      {!checked && (
+        <div className="activate card">
+          <h2>Start teaching on onlinetuitionzm</h2>
+          <p>Set up your class now. Families can see it once we've checked your NRC and had a short call with you. There's nothing to pay to start: the one-off onboarding fee is due only after your first student pays.</p>
+          <ol className="steps-list">
+            {steps.map(([key, title, done, body], i) => (
+              <li key={key} className={done ? 'done' : i === now ? 'now' : ''}>
+                <b>{done ? '✓ ' : ''}{title}</b>
+                {i === now && body && <div className="step-body">{body}</div>}
+                {key === 'nrc' && <div className="step-body"><TeacherDocs compact onNrc={setHasNrc} /></div>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {checked && hasNrc !== false && !(c.qualification) && <TeacherDocs compact quiet onNrc={setHasNrc} />}
+      {hasClass && <h3 className="mt0">{checked ? 'My tuitions' : 'Your classes'}</h3>}
+      {myClasses}
     </>
   );
 }
@@ -266,13 +232,25 @@ function StudentList({ id }) {
 
 function Timetable() {
   const { data } = useApi('/me/timetable');
-  return data ? <WeekPlanner sessions={data.sessions} /> : <p className="muted">Loading…</p>;
+  const { user } = useAuth();
+  if (!data) return <p className="muted">Loading…</p>;
+  if (!data.sessions.length) {
+    return user.role === 'teacher'
+      ? <div className="empty">Your timetable fills in from your tuitions' class times. <Link className="btn btn-primary btn-sm" to="/teach/new">Set up a class</Link></div>
+      : <div className="empty">Your timetable fills in when {user.role === 'parent' ? 'your child joins' : 'you join'} a tuition. <Link className="btn btn-primary btn-sm" to="/tuitions">Find a tuition</Link></div>;
+  }
+  return <WeekPlanner sessions={data.sessions} />;
 }
 
 function Videos() {
+  const { user } = useAuth();
   const { data } = useApi('/me/videos');
   if (!data) return <p className="muted">Loading…</p>;
-  if (!data.groups.length) return <p className="empty">No study videos yet. Teachers add videos to their tuitions.</p>;
+  if (!data.groups.length) {
+    return user.role === 'teacher'
+      ? <div className="empty">No study videos yet. Add video links in a tuition's editor, and your students see them here. <Link className="btn btn-primary btn-sm" to="/dashboard">Open my tuitions</Link></div>
+      : <div className="empty">No study videos yet. Teachers add videos to their tuitions, and they show here once you've joined. <Link className="btn btn-primary btn-sm" to="/tuitions">Find a tuition</Link></div>;
+  }
   return data.groups.map((g) => (
     <section key={g.tutorialId} className="video-group">
       <h3>{g.title} <span className="muted small">· {g.subject}</span></h3>
@@ -287,23 +265,74 @@ function Videos() {
   ));
 }
 
+const HOUR = 3600000;
+/** Plain-words status for a payment, and what (if anything) to do about it */
+function paymentState(p) {
+  if (p.status === 'successful') return { label: 'Paid', cls: 'successful' };
+  if (p.status === 'refunded') return { label: 'Refunded', cls: 'refunded', note: p.refund?.reason };
+  const unfinished = p.status === 'failed' || Date.now() - new Date(p.createdAt).getTime() > HOUR;
+  if (!unfinished) return { label: 'In progress', cls: 'pending', note: 'If you just paid, it can take a few minutes to show here.' };
+  return {
+    label: p.status === 'failed' ? "Didn't go through" : 'Not completed',
+    cls: 'failed',
+    note: p.status === 'failed'
+      ? 'The payment was declined or cancelled. No money was taken.'
+      : "The checkout was opened but not finished, so no payment was made. If money did leave your account, message us and we'll sort it out.",
+  };
+}
+
+function TeacherFeeBox() {
+  const { user } = useAuth();
+  const fees = useApi('/fees').data;
+  const fee = fees ? money(fees.teacherOnboardingFee, fees.currency) : '';
+  let body;
+  if (user.teacherFeePaidAt) body = <><b>✓ Onboarding fee paid</b> on {new Date(user.teacherFeePaidAt).toLocaleDateString()}. Nothing more to pay.</>;
+  else if (user.teacherFeeWaivedAt) body = <><b>✓ No onboarding fee for you.</b> The onlinetuitionzm team waived it.</>;
+  else if (user.teacherFeeDueAt) body = <><b>Your onboarding fee of {fee} is due</b>, because your first student has paid. <PayFeeButton>Pay {fee}</PayFeeButton></>;
+  else body = (
+    <>
+      <span className="grow"><b>Nothing to pay yet.</b> The one-off onboarding fee{fee ? ` of ${fee}` : ''} is due only after your first student pays. You keep {fees ? 100 - fees.commissionPercent : 90}% of every student payment.</span>
+      {user.teacherStatus === 'active' && <PayFeeButton className="btn btn-outline btn-sm">Pay it now instead</PayFeeButton>}
+    </>
+  );
+  return <div className="card fee-box">{body}</div>;
+}
+
 function Payments() {
+  const { user } = useAuth();
   const { data } = useApi('/me/payments');
+  const isTeacher = user.role === 'teacher';
   if (!data) return <p className="muted">Loading…</p>;
-  if (!data.payments.length) return <p className="empty">No payments yet.</p>;
+  // Old unfinished onboarding checkouts (from before the fee moved) only confuse: hide them once nothing is due
+  const list = data.payments.filter((p) => !(isTeacher && p.purpose === 'teacher_onboarding' && p.status !== 'successful' && p.status !== 'refunded' && !user.teacherFeeDueAt));
   return (
-    <table className="table">
-      <thead><tr><th>Date</th><th>For</th><th>Amount</th><th>Status</th></tr></thead>
-      <tbody>
-        {data.payments.map((p) => (
-          <tr key={p._id}>
-            <td>{new Date(p.createdAt).toLocaleDateString()}</td>
-            <td>{p.purpose === 'teacher_onboarding' ? 'Teacher onboarding' : p.tutorial?.title}</td>
-            <td>{money(p.amount, p.currency)}</td>
-            <td><span className={`status ${p.status}`}>{p.status}</span></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      {isTeacher && <TeacherFeeBox />}
+      {!list.length ? (
+        isTeacher ? null : <div className="empty">No payments yet. When you join a paid tuition, the payment shows here. <Link className="btn btn-primary btn-sm" to="/tuitions">Find a tuition</Link></div>
+      ) : (
+        <table className="table">
+          <thead><tr><th>Date</th><th>For</th><th>Amount</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {list.map((p) => {
+              const st = paymentState(p);
+              const retry = st.cls === 'failed';
+              return (
+                <tr key={p._id}>
+                  <td>{new Date(p.createdAt).toLocaleDateString()}</td>
+                  <td>{p.purpose === 'teacher_onboarding' ? 'Teacher onboarding fee' : p.tutorial?.title}</td>
+                  <td>{money(p.amount, p.currency)}</td>
+                  <td><span className={`status ${st.cls}`}>{st.label}</span>{st.note && <div className="muted small">{st.note}</div>}</td>
+                  <td className="nowrap">
+                    {retry && p.purpose === 'enrollment' && p.tutorial?._id && <Link className="btn btn-outline btn-sm" to={`/tuitions/${p.tutorial._id}`}>Try again</Link>}
+                    {retry && p.purpose === 'teacher_onboarding' && user.teacherFeeDueAt && !user.teacherFeePaidAt && <PayFeeButton className="btn btn-outline btn-sm">Try again</PayFeeButton>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </>
   );
 }

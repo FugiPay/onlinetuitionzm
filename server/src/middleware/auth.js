@@ -39,6 +39,14 @@ export const requireRole = (...roles) => (req, _res, next) => {
   next();
 };
 
+/** Teachers who may prepare classes: everyone who signed up, until rejected or suspended */
+export function requireTeacherCanPrepare(req, _res, next) {
+  if (req.user?.role !== 'teacher') throw new HttpError(403, 'Teachers only');
+  if (req.user.teacherStatus === 'rejected') throw new HttpError(403, 'Your teacher application was not approved');
+  if (req.user.teacherStatus === 'suspended') throw new HttpError(403, 'Your teacher account is suspended');
+  next();
+}
+
 export function requireActiveTeacher(req, _res, next) {
   if (req.user?.role !== 'teacher') throw new HttpError(403, 'Teachers only');
   const messages = {

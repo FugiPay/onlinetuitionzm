@@ -169,7 +169,7 @@ export default function JoinRole() {
             <>
               <label>Subjects you teach<input placeholder="Mathematics, Science" onChange={set('subjects')} /></label>
               <label>Short bio<textarea rows={3} onChange={set('bio')} placeholder="Your experience, the grades you teach, how you like to teach" /></label>
-              <p className="hint">After signing up, upload your NRC and a qualification or proof of experience. Our team checks them and has a short call with you. Once you're approved, you pay a one-off onboarding fee of {fees ? money(fees.teacherOnboardingFee, fees.currency) : 'ZMW 100'} (see <Link to="/pricing">Fees</Link>). Nothing to pay before then.</p>
+              <p className="hint">Set up your class straight after signing up. Families can see it once we've checked your NRC and had a short call with you; your qualification or proof of experience can follow. Nothing to pay to start: a one-off onboarding fee of {fees ? money(fees.teacherOnboardingFee, fees.currency) : 'ZMW 100'} is due only after your first student pays (see <Link to="/pricing">Fees</Link>).</p>
             </>
           )}
 

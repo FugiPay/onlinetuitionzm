@@ -20,7 +20,7 @@ export default function TeacherReviews() {
         <div className="stat good"><span>Your rating</span><b>{data.ratingCount ? `★ ${data.ratingAvg.toFixed(1)}` : '–'}</b></div>
         <div className="stat"><span>Reviews</span><b>{data.ratingCount}</b></div>
       </div>
-      {!data.reviews.length && <p className="empty">No reviews yet. Students can review after attending a class.</p>}
+      {!data.reviews.length && <p className="empty">No reviews yet. Students can review your tuition after attending a class, and reviews show here and on your tuition page.</p>}
       <div className="review-list">
         {data.reviews.map((r) => (
           <article key={r._id} className="review card">
