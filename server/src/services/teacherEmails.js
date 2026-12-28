@@ -23,12 +23,12 @@ export async function sendTeacherApproved(teacher) {
 }
 
 /** Lets a teacher know their application was not approved, or their account was suspended, with the reason. */
-export async function sendTeacherDecision(teacher, status, note) {
+export async function sendTeacherDecision(teacher, status, note, refunded = null) {
   const rejected = status === 'rejected';
   const mail = simpleEmail({
     name: first(teacher),
     intro: rejected
-      ? `Thank you for applying to teach on onlinetuitionzm. We're sorry, but we can't approve your application at the moment.${note ? ` The reason: ${note}` : ''}`
+      ? `Thank you for applying to teach on onlinetuitionzm. We're sorry, but we can't approve your application at the moment.${note ? ` The reason: ${note}${/[.!?]$/.test(note) ? '' : '.'}` : ''}${refunded ? ` We have refunded your onboarding fee of ${refunded.currency} ${refunded.amount}; it should reach you within a few days (mobile money) or up to two weeks (card).` : ''}`
       : `Your onlinetuitionzm teacher account has been suspended, and your tuitions are hidden from students for now.${note ? ` The reason: ${note}` : ''}`,
     buttonText: 'Open my teacher space',
     url: `${config.clientUrl}/dashboard`,

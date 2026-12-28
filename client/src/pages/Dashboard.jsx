@@ -10,6 +10,7 @@ import ParentHome from './ParentHome.jsx';
 import ExamHub from './ExamHub.jsx';
 import TeacherReviews from './TeacherReviews.jsx';
 import { tintFor } from '../components/TutorialCard.jsx';
+import TeacherDocs from '../components/TeacherDocs.jsx';
 import { ROLE_THEMES } from '../themes.js';
 
 const TITLES = /^(mr|mrs|ms|miss|dr|prof|sir|madam)\.?$/i;
@@ -149,8 +150,9 @@ function TeacherHome() {
       <div className="activate card">
         <div className="big-emoji">⏳</div>
         <h2>Thanks! Your application is being reviewed</h2>
-        <p>Your onboarding fee is paid. The onlinetuitionzm team checks every new teacher, and you'll be able to create tuitions as soon as you're approved.</p>
-        <p className="muted small">Meanwhile, add your payout account so you're ready to get paid.</p>
+        <p>Your onboarding fee is paid. Before approving a teacher we check their NRC and a qualification or proof of experience, and have a short phone call with them. You'll be able to create tuitions as soon as you're approved.</p>
+        <TeacherDocs />
+        <p className="muted small">We'll call you on the phone number on your account. Meanwhile, add your payout account so you're ready to get paid.</p>
         <Link className="btn btn-outline" to="/dashboard/payouts">Set up payouts</Link>
       </div>
     );
@@ -173,31 +175,40 @@ function TeacherHome() {
             <ol className="steps-list">
               <li className="now"><b>Confirm your email address.</b> We sent a link to <b>{user.email}</b>. Can't find it? Check your spam folder, or press <b>Send it again</b> in the yellow notice above.</li>
               <li><b>Pay the one-off onboarding fee</b>{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''}. The button appears here once your email is confirmed.</li>
-              <li><b>Our team reviews your application</b>, then you can create tuitions.</li>
+              <li><b>Our team reviews your application:</b> your NRC, a qualification or proof of experience, and a short phone call. Then you can create tuitions. If we don't approve you, we refund the fee in full.</li>
             </ol>
             <p className="muted small">Already clicked the link? <button type="button" className="linklike" onClick={() => window.location.reload()}>Refresh this page</button>. Wrong email address? Contact us and we'll fix it.</p>
           </>
         ) : (
           <>
-            <p>Pay the one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} to start creating tuitions and accepting students.</p>
+            <p>Pay the one-off onboarding fee{fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''}. Our team then checks your NRC and a qualification or proof of experience, and has a short phone call with you. If we don't approve you, we refund the fee in full.</p>
             <button className="btn btn-sun btn-lg" disabled={busy} onClick={payFee}>{busy ? 'Opening checkout…' : 'Pay onboarding fee'}</button>
             {err && <p className="alert">{err}</p>}
+            <p className="muted small">You can upload your documents now, or after paying.</p>
+            <TeacherDocs compact />
           </>
         )}
       </div>
     );
   }
   if (!data) return <p className="muted">Loading…</p>;
+  const c = user.teacherChecks || {};
+  const checksBanner = !(c.nrc && c.qualification && c.call) && (
+    <div className="card checks-due">
+      <b>Please send us your documents.</b> We now check every teacher's NRC and a qualification or proof of experience, and have a short phone call with them. You joined before this started, so please upload yours; your account stays open meanwhile.
+      <TeacherDocs compact />
+    </div>
+  );
   const payoutBanner = !user.payout?.subaccountId && (
     <div className="notice">
       <b>Add your mobile money or bank account</b> so students can pay for your tuitions and your earnings reach you.
       <Link className="btn btn-sun btn-sm" to="/dashboard/payouts">Add payout account</Link>
     </div>
   );
-  if (!data.tutorials.length) return <>{payoutBanner}<div className="empty">No tuitions yet. <Link to="/teach/new">Create your first one →</Link></div></>;
+  if (!data.tutorials.length) return <>{checksBanner}{payoutBanner}<div className="empty">No tuitions yet. <Link to="/teach/new">Create your first one →</Link></div></>;
   return (
     <>
-    {payoutBanner}
+    {checksBanner}{payoutBanner}
     <div className="list">
       {data.tutorials.map((t) => (
         <div key={t._id} className="list-block">

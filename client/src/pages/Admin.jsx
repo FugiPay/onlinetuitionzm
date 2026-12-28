@@ -169,11 +169,13 @@ function Teachers() {
   const { data, reload } = useApi(`/admin/users?role=teacher${status ? `&teacherStatus=${status}` : ''}`);
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
+  const [open, setOpen] = useState(null); // { id, mode: 'review' | 'reject' }
 
-  async function setTeacher(id, next) {
+  async function setTeacher(id, next, t) {
     let note;
-    if (next !== 'active') {
-      note = window.prompt(next === 'rejected' ? 'Reason for rejecting (shown to the teacher and emailed to them):' : 'Reason for suspending (shown to the teacher and emailed to them):');
+    if (next === 'active' && t && !checksDone(t) && !window.confirm(`${t.name}'s checks aren't all ticked yet (${checksCount(t)} of 3). Approve anyway?`)) return;
+    if (next === 'suspended') {
+      note = window.prompt('Reason for suspending (shown to the teacher and emailed to them):');
       if (note === null) return;
     }
     setErr('');
@@ -225,11 +227,13 @@ function Teachers() {
       {data && !data.users.length && <p className="empty">Nobody here.</p>}
       <div className="list">
         {data?.users.map((t) => (
-          <div key={t._id} className="list-row">
+          <div key={t._id} className="list-block">
+          <div className="list-row">
             <div className="grow">
               <b>{t.name}</b> <span className={`status st-${t.teacherStatus}`}>{STATUS_LABEL[t.teacherStatus]}</span>
               <div className="muted small">{t.email}{t.phone ? ` · ${t.phone}` : ''} · {t.subjects?.join(', ') || 'No subjects listed'}</div>
               {t.bio && <div className="small">{t.bio}</div>}
+              <div className="small">Checks: {checksDone(t) ? <b className="ok-text">✓ all 3 done</b> : <b className="warn-text">{checksCount(t)} of 3 done{t.teacherStatus === 'active' ? ' (approved before checks began)' : ''}</b>}</div>
               <div className="muted small">
                 Email: {t.emailVerifiedAt ? 'confirmed' : t.verificationRequired ? <b className="warn-text">not confirmed</b> : 'not needed (older account)'}
                 {' · '}Payout: {t.payout?.subaccountId ? `${t.payout.bankName} ending ${t.payout.accountLast4}` : t.teacherStatus === 'active' ? 'not set yet' : 'set after paying'}
@@ -246,23 +250,129 @@ function Teachers() {
             {t.teacherStatus === 'pending_payment' && (
               <button className="btn btn-outline btn-sm" onClick={() => waive(t)}>Approve without fee</button>
             )}
+            <button className="btn btn-outline btn-sm" onClick={() => setOpen(open?.id === t._id && open.mode === 'review' ? null : { id: t._id, mode: 'review' })}>Review documents</button>
             {!t.disabled && <MessageButton user={t} />}
             {t.teacherStatus === 'active' && (
               <button className="btn btn-ghost btn-sm" onClick={() => act(`/admin/teachers/${t._id}/approval-email`, `Approval email sent to ${t.email}.`)}>{t.teacherApprovalEmailAt ? 'Send approval email again' : 'Send approval email'}</button>
             )}
             {t.teacherStatus !== 'active' && t.teacherStatus !== 'pending_payment' && (
-              <button className="btn btn-primary btn-sm" onClick={() => setTeacher(t._id, 'active')}>Approve</button>
+              <button className="btn btn-primary btn-sm" onClick={() => setTeacher(t._id, 'active', t)}>Approve</button>
             )}
             {t.teacherStatus === 'pending_approval' && (
-              <button className="btn btn-ghost btn-sm" onClick={() => setTeacher(t._id, 'rejected')}>Reject</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setOpen({ id: t._id, mode: 'reject' })}>Reject</button>
             )}
             {t.teacherStatus === 'active' && (
               <button className="btn btn-ghost btn-sm" onClick={() => setTeacher(t._id, 'suspended')}>Suspend</button>
             )}
           </div>
+          {open?.id === t._id && (
+            <TeacherReview
+              teacher={t}
+              mode={open.mode}
+              onMode={(mode) => setOpen({ id: t._id, mode })}
+              onClose={() => setOpen(null)}
+              onDone={(msg) => { setNote(msg); setOpen(null); reload(); }}
+              onSaved={reload}
+            />
+          )}
+          </div>
         ))}
       </div>
     </>
+  );
+}
+
+const checksCount = (t) => ['nrc', 'qualification', 'call'].filter((k) => t.teacherChecks?.[k]).length;
+const checksDone = (t) => checksCount(t) === 3;
+
+/** Documents a teacher uploaded, the admin's checklist, and the reject-with-refund form. */
+function TeacherReview({ teacher, mode, onMode, onClose, onDone, onSaved }) {
+  const { data, reload } = useApi(`/teacher-docs/teacher/${teacher._id}`);
+  const [checks, setChecks] = useState(null);
+  const [reason, setReason] = useState('');
+  const [refund, setRefund] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [saved, setSaved] = useState('');
+  if (!data) return <div className="review-panel muted">Loading…</div>;
+  const c = checks || { nrc: !!data.checks.nrc, qualification: !!data.checks.qualification, call: !!data.checks.call, note: data.checks.note || '' };
+  const paidFee = data.fee?.status === 'successful' ? data.fee : null;
+
+  async function openDoc(d) {
+    setErr('');
+    const w = window.open('', '_blank');
+    try {
+      const res = await fetch(`${BASE}/teacher-docs/${d._id}/file`, { headers: { Authorization: `Bearer ${localStorage.getItem('otzm_token')}` } });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Couldn't open it (error ${res.status})`);
+      const url = URL.createObjectURL(await res.blob());
+      if (w) w.location.href = url; else window.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      w?.close();
+      setErr(e.message);
+    }
+  }
+  async function saveChecks() {
+    setBusy(true); setErr(''); setSaved('');
+    try { await api(`/admin/teachers/${teacher._id}/checks`, { method: 'PATCH', body: c }); setSaved('Saved.'); setChecks(null); reload(); onSaved(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
+  async function reject(e) {
+    e.preventDefault();
+    if (!reason.trim()) return setErr('Write the reason. The teacher sees it and gets it by email.');
+    const refundIt = paidFee && refund;
+    if (!window.confirm(`Reject ${teacher.name}${refundIt ? ` and refund ${money(paidFee.amount, paidFee.currency)}` : ''}?`)) return;
+    setBusy(true); setErr('');
+    try {
+      const r = await api(`/admin/teachers/${teacher._id}/status`, { method: 'PATCH', body: { status: 'rejected', note: reason.trim(), refundFee: Boolean(refundIt) } });
+      onDone(`${teacher.name} is rejected.${r.refunded ? ` ${money(r.refunded.amount, r.refunded.currency)} refunded.` : ''} ${r.emailed ? `We emailed them at ${teacher.email}${r.refunded ? ', including the refund' : ''}.` : 'The email to them could not be sent.'}`);
+    } catch (e2) {
+      setErr(`${e2.message}${refundIt ? ' Nothing was changed: the teacher is not rejected and no money moved.' : ''}`);
+    } finally { setBusy(false); }
+  }
+  const set = (k, v) => setChecks({ ...c, [k]: v });
+
+  return (
+    <div className="review-panel">
+      <div className="review-cols">
+        <div>
+          <h4 className="mt0">Documents</h4>
+          {!data.documents.length && <p className="muted small">Nothing uploaded yet. You can ask them with the Message button.</p>}
+          {data.documents.map((d) => (
+            <div key={d._id} className="small doc-file">
+              <b>{d.label}:</b> <button type="button" className="linklike" onClick={() => openDoc(d)}>{d.fileName}</button>
+              <span className="muted"> · {Math.round(d.size / 1024)} KB · {new Date(d.createdAt).toLocaleDateString()}{d.deleteAfter ? ` · deleted ${new Date(d.deleteAfter).toLocaleDateString()}` : ''}</span>
+            </div>
+          ))}
+          <p className="muted small">Opening a document is recorded in the Activity log.</p>
+        </div>
+        <div>
+          <h4 className="mt0">Checks</h4>
+          <label className="check"><input type="checkbox" checked={c.nrc} onChange={(e) => set('nrc', e.target.checked)} /> NRC seen and matches their name</label>
+          <label className="check"><input type="checkbox" checked={c.qualification} onChange={(e) => set('qualification', e.target.checked)} /> Qualification or proof of experience seen</label>
+          <label className="check"><input type="checkbox" checked={c.call} onChange={(e) => set('call', e.target.checked)} /> Short call done{data.phone ? ` (${data.phone})` : ''}</label>
+          <textarea rows={2} placeholder="Notes for the team (the teacher doesn't see these)" value={c.note} onChange={(e) => set('note', e.target.value)} />
+          <button className="btn btn-primary btn-sm" disabled={busy} onClick={saveChecks}>Save checks</button> {saved && <span className="ok-text small">{saved}</span>}
+          {data.checks.at && <p className="muted small">Last updated {new Date(data.checks.at).toLocaleString()}</p>}
+        </div>
+      </div>
+      {mode === 'reject' ? (
+        <form className="reject-form" onSubmit={reject}>
+          <h4 className="mt0">Reject {teacher.name}</h4>
+          <textarea rows={2} placeholder="Reason (shown to the teacher and emailed to them)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          {paidFee ? (
+            <label className="check"><input type="checkbox" checked={refund} onChange={(e) => setRefund(e.target.checked)} /> Refund the onboarding fee of {money(paidFee.amount, paidFee.currency)} in full</label>
+          ) : (
+            <p className="muted small">{data.feeWaived ? 'Their fee was waived, so there is nothing to refund.' : data.fee?.status === 'refunded' ? 'Their fee has already been refunded.' : 'No paid fee to refund.'}</p>
+          )}
+          <button className="btn btn-danger btn-sm" disabled={busy}>{busy ? 'Working…' : 'Reject'}</button>{' '}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMode('review')}>Cancel</button>
+        </form>
+      ) : (
+        teacher.teacherStatus === 'pending_approval' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onMode('reject')}>Reject…</button>
+      )}
+      {err && <p className="alert">{err}</p>}
+      <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
+    </div>
   );
 }
 

@@ -110,3 +110,13 @@ Don't run `firebase init`: `firebase.json` is already set up.
 - **Website:** `npm run build && firebase deploy --only hosting --project onlinetuitionzm`.
 
 Do both for an update that touches `server/` and `client/`. Deploying the API first is safest.
+
+## Teacher documents (1.24)
+
+Teachers upload their NRC and a qualification or proof of experience. Files are encrypted and kept in MongoDB (no extra service), photos are shrunk on the phone first (usually 200 to 600 KB each), and each file is deleted automatically 90 days after the decision. On Atlas's free M0 (512 MB) that is room for several hundred teachers' documents at once.
+
+On Render, add once and never change it:
+```
+DOCS_ENCRYPTION_KEY=<a long random string, e.g. from `openssl rand -hex 32`>
+```
+If you skip it, a key derived from JWT_SECRET is used, so changing JWT_SECRET would make stored documents unreadable. Adding DOCS_ENCRYPTION_KEY later is fine: older documents still open as long as JWT_SECRET hasn't changed.

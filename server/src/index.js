@@ -19,6 +19,7 @@ import testRoutes from './routes/tests.js';
 import reviewRoutes from './routes/reviews.js';
 import announcementRoutes, { adminAnnouncements } from './routes/announcements.js';
 import messageRoutes from './routes/messages.js';
+import teacherDocRoutes from './routes/teacherDocs.js';
 import { startReminderLoop } from './services/reminders.js';
 import { liveVideoEnabled } from './services/daily.js';
 import { migrateBilling } from './migrations.js';
@@ -50,6 +51,7 @@ app.get('/api/health', (_req, res) => res.json({ ok: mongoose.connection.readySt
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/admin/announcements', adminAnnouncements);
 app.use('/api/messages', messageRoutes);
+app.use('/api/teacher-docs', teacherDocRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/tutorials', tutorialRoutes);
 app.use('/api/me', meRoutes);

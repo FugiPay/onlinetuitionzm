@@ -22,10 +22,19 @@ const userSchema = new mongoose.Schema(
     teacherStatus: { type: String, enum: ['pending_payment', 'pending_approval', 'active', 'rejected', 'suspended'] },
     ratingAvg: Number, // teachers: average across all their tuitions
     ratingCount: Number,
-    teacherFeeWaivedAt: Date,
+    teacherFeeWaivedAt: Date, // an admin approved this teacher without the onboarding fee
     teacherApprovalEmailAt: Date, // when the "you're approved" email went out
+    // Admin's review checklist for a teacher application
+    teacherChecks: {
+      nrc: { type: Boolean, default: false },
+      qualification: { type: Boolean, default: false }, // qualification or proof of experience
+      call: { type: Boolean, default: false },
+      note: { type: String, trim: true, maxlength: 1000 },
+      by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      at: Date,
+    },
     disabledReason: { type: String, trim: true }, // why an admin suspended the account
-    deletedAt: Date, // account deleted by an admin: personal details removed, records kept // an admin approved this teacher without the onboarding fee
+    deletedAt: Date, // account deleted by an admin: personal details removed, records kept
     teacherReviewNote: { type: String, trim: true }, // reason shown to the teacher if rejected or suspended
     disabled: { type: Boolean, default: false },
     passwordChangedAt: Date, // sign-ins from before this moment stop working
@@ -73,6 +82,8 @@ userSchema.methods.hasPayout = function hasPayout() {
 
 userSchema.methods.toPublic = function toPublic() {
   const { password, googleId, __v, ...rest } = this.toObject();
+  // The admin's review note stays with admins (see GET /api/teacher-docs/teacher/:id)
+  if (rest.teacherChecks) rest.teacherChecks = { nrc: rest.teacherChecks.nrc, qualification: rest.teacherChecks.qualification, call: rest.teacherChecks.call, at: rest.teacherChecks.at };
   return rest;
 };
 

@@ -163,7 +163,7 @@ export default function JoinRole() {
             <>
               <label>Subjects you teach<input placeholder="Mathematics, Science" onChange={set('subjects')} /></label>
               <label>Short bio<textarea rows={3} onChange={set('bio')} placeholder="Your experience, the grades you teach, how you like to teach" /></label>
-              <p className="hint">After signing up you'll pay a one-off onboarding fee (see <Link to="/pricing">Fees</Link>), then our team approves your account.</p>
+              <p className="hint">After signing up you'll pay a one-off onboarding fee (see <Link to="/pricing">Fees</Link>) and upload your NRC and a qualification or proof of experience. Our team checks them and has a short call with you before approving your account. If we don't approve you, the fee is refunded in full.</p>
             </>
           )}
 

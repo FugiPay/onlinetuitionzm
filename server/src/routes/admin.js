@@ -3,6 +3,8 @@ import User from '../models/User.js';
 import { issueLinkToken } from '../services/authTokens.js';
 import { sendEmailCheck } from '../services/verification.js';
 import { sendTeacherApproved, sendTeacherDecision } from '../services/teacherEmails.js';
+import TeacherDocument from '../models/TeacherDocument.js';
+import { KEEP_DAYS_AFTER_DECISION } from '../services/teacherDocs.js';
 import { resetUrl } from './auth.js';
 import Tutorial from '../models/Tutorial.js';
 import Payment from '../models/Payment.js';
@@ -106,9 +108,20 @@ router.patch('/teachers/:id/status', async (req, res) => {
     if (req.body.waiveFee !== true) throw new HttpError(409, 'This teacher has not paid the onboarding fee yet');
     teacher.teacherFeeWaivedAt = new Date();
   }
+  // Rejecting can refund the onboarding fee. Refund first: if Flutterwave refuses, nothing changes.
+  let refunded = null;
+  if (status === 'rejected' && req.body.refundFee === true) {
+    const fee = await Payment.findOne({ user: teacher._id, purpose: 'teacher_onboarding', status: 'successful' }).sort({ createdAt: -1 });
+    if (!fee) throw new HttpError(409, teacher.teacherFeeWaivedAt ? 'This teacher\'s fee was waived, so there is nothing to refund' : 'There is no paid onboarding fee to refund');
+    refunded = await refundPayment(req, fee, `Teacher application not approved${note ? `: ${String(note).slice(0, 200)}` : ''}`, { keepTeacherStatus: true });
+  }
   teacher.teacherStatus = status;
   teacher.teacherReviewNote = status === 'active' ? undefined : String(note || '').slice(0, 500);
   await teacher.save();
+  // Verification documents are kept for a while after the decision, then deleted automatically
+  if (status === 'active' || status === 'rejected') {
+    await TeacherDocument.updateMany({ teacher: teacher._id }, { deleteAfter: new Date(Date.now() + KEEP_DAYS_AFTER_DECISION * 86400000) });
+  }
   await logAdmin(req, `teacher.${status === 'active' ? 'approve' : status === 'rejected' ? 'reject' : 'suspend'}`, {
     type: 'user', id: teacher._id,
     summary: `${status === 'active' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Suspended'} teacher ${teacher.name}${teacher.teacherFeeWaivedAt && status === 'active' && req.body.waiveFee ? ' without the fee' : ''}${note ? `: ${String(note).slice(0, 120)}` : ''}`,
@@ -120,13 +133,29 @@ router.patch('/teachers/:id/status', async (req, res) => {
   if (req.body.notify !== false) {
     try {
       if (status === 'active') await sendTeacherApproved(teacher);
-      else await sendTeacherDecision(teacher, status, teacher.teacherReviewNote);
+      else await sendTeacherDecision(teacher, status, teacher.teacherReviewNote, refunded);
       emailed = true;
     } catch (err) {
       console.error('Teacher decision email failed:', teacher.email, err.message);
     }
   }
-  res.json({ user: teacher.toPublic(), emailed });
+  res.json({ user: teacher.toPublic(), emailed, refunded: refunded ? { amount: refunded.amount, currency: refunded.currency } : null });
+});
+
+// The admin's checklist for a teacher application (NRC seen, qualification or experience seen, call done)
+router.patch('/teachers/:id/checks', async (req, res) => {
+  const teacher = await User.findOne({ _id: req.params.id, role: 'teacher' });
+  if (!teacher) throw new HttpError(404, 'Teacher not found');
+  const c = teacher.teacherChecks || {};
+  for (const k of ['nrc', 'qualification', 'call']) if (typeof req.body[k] === 'boolean') c[k] = req.body[k];
+  if (typeof req.body.note === 'string') c.note = req.body.note.trim().slice(0, 1000);
+  c.by = req.user._id;
+  c.at = new Date();
+  teacher.teacherChecks = c;
+  await teacher.save();
+  const done = ['nrc', 'qualification', 'call'].filter((k) => c[k]);
+  await logAdmin(req, 'teacher.checks', { type: 'user', id: teacher._id, summary: `Updated ${teacher.name}'s checks: ${done.length ? done.join(', ') : 'none'} done` });
+  res.json({ user: teacher.toPublic() });
 });
 
 // Edit, suspend or unsuspend an account (not your own)
@@ -322,14 +351,12 @@ router.get('/payments', async (req, res) => {
   res.json({ total, payments });
 });
 
-// Full refund through Flutterwave; cancels the enrollment it paid for
-router.post('/payments/:id/refund', async (req, res) => {
-  const reason = String(req.body.reason || '').trim();
-  if (!reason) throw new HttpError(400, 'Give a reason for the refund');
-  const payment = await Payment.findOne({ _id: req.params.id, status: 'successful' });
-  if (!payment) throw new HttpError(404, 'Only successful payments can be refunded');
+/**
+ * Full refund through Flutterwave. Cancels the enrollment it paid for; an onboarding refund puts the teacher
+ * back to "not paid" unless keepTeacherStatus is set (used when rejecting a teacher).
+ */
+export async function refundPayment(req, payment, reason, { keepTeacherStatus = false } = {}) {
   if (!payment.flwTransactionId) throw new HttpError(409, 'This payment has no Flutterwave transaction id');
-
   // Lock first so a double click can't refund twice
   const locked = await Payment.findOneAndUpdate(
     { _id: payment._id, status: 'successful', 'refund.at': { $exists: false } },
@@ -337,7 +364,6 @@ router.post('/payments/:id/refund', async (req, res) => {
     { returnDocument: 'after' }
   );
   if (!locked) throw new HttpError(409, 'A refund is already in progress for this payment');
-
   let result;
   try {
     result = await refundTransaction(payment.flwTransactionId, payment.amount, reason);
@@ -346,10 +372,10 @@ router.post('/payments/:id/refund', async (req, res) => {
     throw err;
   }
   locked.status = 'refunded';
-  await logAdmin(req, 'payment.refund', { type: 'payment', id: locked._id, summary: `Refunded ${locked.currency} ${locked.amount}: ${reason}` });
   locked.refund.flwRefundId = String(result.id ?? '');
   locked.refund.flwStatus = result.status;
   await locked.save();
+  await logAdmin(req, 'payment.refund', { type: 'payment', id: locked._id, summary: `Refunded ${locked.currency} ${locked.amount}: ${reason}` });
 
   if (locked.purpose === 'enrollment' && locked.enrollment) {
     const enr = await Enrollment.findOneAndUpdate(
@@ -358,11 +384,20 @@ router.post('/payments/:id/refund', async (req, res) => {
       { returnDocument: 'after' }
     );
     if (enr) await Tutorial.updateOne({ _id: enr.tutorial, enrolledCount: { $gt: 0 } }, { $inc: { enrolledCount: -1 } });
-  } else if (locked.purpose === 'teacher_onboarding') {
+  } else if (locked.purpose === 'teacher_onboarding' && !keepTeacherStatus) {
     await User.updateOne({ _id: locked.user }, { teacherStatus: 'pending_payment' });
     await Tutorial.updateMany({ teacher: locked.user }, { published: false });
   }
-  res.json({ payment: locked });
+  return locked;
+}
+
+// Full refund through Flutterwave; cancels the enrollment it paid for
+router.post('/payments/:id/refund', async (req, res) => {
+  const reason = String(req.body.reason || '').trim();
+  if (!reason) throw new HttpError(400, 'Give a reason for the refund');
+  const payment = await Payment.findOne({ _id: req.params.id, status: 'successful' });
+  if (!payment) throw new HttpError(404, 'Only successful payments can be refunded');
+  res.json({ payment: await refundPayment(req, payment, reason) });
 });
 
 // Charts and trends for the Overview tab

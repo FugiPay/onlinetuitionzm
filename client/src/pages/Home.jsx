@@ -93,7 +93,7 @@ export default function Home() {
             <h2>Teach on onlinetuitionzm</h2>
             <p>
               Set your own subjects, schedule and price. A one-off onboarding fee
-              {fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''} activates your teacher account.
+              {fees ? ` of ${money(fees.teacherOnboardingFee, fees.currency)}` : ''}, a quick check of your documents and a short call, and you're ready. Not approved? The fee is refunded in full.
             </p>
           </div>
           <Link to="/join/teacher" className="btn btn-sun btn-lg">Start teaching</Link>

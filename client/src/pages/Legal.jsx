@@ -29,6 +29,7 @@ export function Privacy() {
         <li><b>Account details:</b> name, email address, phone number and password (stored scrambled, never in plain text).</li>
         <li><b>Students:</b> school grade, and a parent or guardian's name and phone number.</li>
         <li><b>Teachers:</b> subjects, a short bio, and payout details (bank or mobile money account) so you can be paid. We show only the last 4 digits of your account number on the site.</li>
+        <li><b>Teacher checks:</b> a copy of your NRC and of a qualification or proof of teaching experience, and notes from a short call with you. These are stored encrypted, only the onlinetuitionzm team can see them, each time one is opened it is recorded, and they are deleted automatically 90 days after we decide on your application (for teachers approved before these checks began, 90 days after upload).</li>
         <li><b>Learning activity:</b> the tuitions you join, class attendance, test answers and marks, and reviews you write.</li>
         <li><b>Messages</b> you send and receive on onlinetuitionzm. A student's linked parent or guardian can read the student's conversations, and our team may read messages that are reported or flagged by our safety checks.</li>
         <li><b>Payments:</b> what was paid, when, and its status. Card and mobile money details are entered on Flutterwave's pages, not ours, and we do not see or store card numbers.</li>
@@ -87,7 +88,7 @@ export function Terms() {
         <li><b>onlinetuitionzm is an online platform.</b> It lets independent teachers offer tuition, and lets students and parents find, join and pay for it.</li>
         <li><b>It is not a school, college, training institution, examining body or awarding body.</b> It is not accredited, registered, recognised or endorsed by any government, education, examinations, training or qualifications authority, and it is not affiliated with any of them.</li>
         <li><b>It does not award certificates, qualifications or credits, and it does not run official examinations.</b> Tests, quizzes, marks and progress shown on onlinetuitionzm, including in Exam-Hub, are for practice only. They are not official results and are not recognised for school, exam or job purposes.</li>
-        <li><b>Teachers are independent.</b> They are not our employees. Approving a teacher to use onlinetuitionzm means they passed our own checks to teach here. It does not confirm their qualifications or registration with any authority.</li>
+        <li><b>Teachers are independent.</b> They are not our employees. Before approving a new teacher we check their NRC, look at a qualification or proof of teaching experience, and have a short call with them. Teachers who joined before these checks began are being asked to complete them. Approval means a teacher passed our own checks to teach here. It does not confirm their qualifications or registration with any authority.</li>
         <li><b>Tuition supports learning; it does not replace school.</b> We do not promise any particular marks, exam results, grade or school place.</li>
       </ul>
 
@@ -108,7 +109,8 @@ export function Terms() {
 
       <h2>3. Teachers</h2>
       <ul>
-        <li>Teachers pay a one-off onboarding fee (shown on the <Link to="/pricing">Fees</Link> page), and an admin must approve them before they can host tuitions.</li>
+        <li>Teachers pay a one-off onboarding fee (shown on the <Link to="/pricing">Fees</Link> page), and an admin must approve them before they can host tuitions. Before approval a teacher gives us their NRC and a qualification or proof of experience, and has a short call with our team.</li>
+        <li>If we don't approve a teacher's application, we refund their onboarding fee in full to the account they paid from.</li>
         <li>onlinetuitionzm keeps a commission on each student payment (shown on the Fees page). The rest is settled to the teacher's payout account by Flutterwave, less Flutterwave's own fees.</li>
         <li>Teachers are responsible for the accuracy and quality of their tuitions, for turning up to scheduled classes, and for the materials they share.</li>
         <li>Teachers must not say or suggest that onlinetuitionzm, or their tuition on it, is accredited, officially recognised, or leads to a certificate or qualification. They must not present their tests as official examinations, and may only share past papers or other materials they have the right to share.</li>
