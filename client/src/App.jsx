@@ -6,6 +6,7 @@ import TutorialDetail from './pages/TutorialDetail.jsx';
 import JoinRole, { JoinChooser } from './pages/Join.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
+import Messages from './pages/Messages.jsx';
 import TutorialEditor from './pages/TutorialEditor.jsx';
 import PaymentComplete from './pages/PaymentComplete.jsx';
 import Pricing from './pages/Pricing.jsx';
@@ -59,6 +60,8 @@ export default function App() {
         <Route path="learn/:subject" element={<SubjectHub />} />
         <Route path="learn/:subject/:activity" element={<Activity />} />
         <Route path="dashboard/*" element={<Private><Dashboard /></Private>} />
+        <Route path="messages" element={<Private><Messages /></Private>} />
+        <Route path="messages/:id" element={<Private><Messages /></Private>} />
         <Route path="tests/new" element={<Private><TestEditor /></Private>} />
         <Route path="tests/:id/edit" element={<Private><TestEditor /></Private>} />
         <Route path="tests/:id/results" element={<Private><TestResults /></Private>} />

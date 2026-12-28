@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
+import AnnouncementBar from './AnnouncementBar.jsx';
 import { api } from '../api.js';
 
 export default function Layout() {
@@ -11,6 +12,16 @@ export default function Layout() {
 
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
   useEffect(() => { api('/contact').then(setContact).catch(() => {}); }, []);
+  // Unread messages badge: check on every page change and every minute
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!user) return setUnread(0);
+    let alive = true;
+    const check = () => api('/messages/unread').then((r) => alive && setUnread(r.unread)).catch(() => {});
+    check();
+    const t = setInterval(check, 60000);
+    return () => { alive = false; clearInterval(t); };
+  }, [user, pathname]);
 
   return (
     <>
@@ -30,6 +41,7 @@ export default function Layout() {
             {user ? (
               <>
                 {user.role === 'admin' ? <NavLink to="/admin">Admin</NavLink> : <NavLink to="/dashboard">My space</NavLink>}
+                <NavLink to="/messages" className="nav-msg">Messages{unread > 0 && <span className="badge" aria-label={`${unread} unread`}>{unread}</span>}</NavLink>
                 <button className="btn btn-ghost" onClick={signOut}>Sign out</button>
               </>
             ) : (
@@ -41,6 +53,7 @@ export default function Layout() {
           </nav>
         </div>
       </header>
+      <AnnouncementBar />
       <main>
         <Outlet />
       </main>

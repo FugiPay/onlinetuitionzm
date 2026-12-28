@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { useApi } from '../useApi.js';
 import { api, BASE, money, priceLabel } from '../api.js';
 import BarChart from '../components/BarChart.jsx';
+import { AnnouncementLine } from '../components/AnnouncementBar.jsx';
 
 export default function Admin() {
   const { user } = useAuth();
@@ -19,6 +20,8 @@ export default function Admin() {
         <NavLink to="/admin/tuitions">Tuitions</NavLink>
         <NavLink to="/admin/payments">Payments &amp; refunds</NavLink>
         <NavLink to="/admin/reviews">Reviews</NavLink>
+        <NavLink to="/admin/announcements">Announcements</NavLink>
+        <NavLink to="/admin/safety">Message safety</NavLink>
         <NavLink to="/admin/log">Activity log</NavLink>
       </nav>
       <Routes>
@@ -29,6 +32,8 @@ export default function Admin() {
         <Route path="tutorials" element={<Navigate replace to="/admin/tuitions" />} />
         <Route path="payments" element={<Payments />} />
         <Route path="reviews" element={<AdminReviews />} />
+        <Route path="announcements" element={<Announcements />} />
+        <Route path="safety" element={<MessageSafety />} />
         <Route path="log" element={<ActivityLog />} />
       </Routes>
     </div>
@@ -551,6 +556,133 @@ function ActivityLog() {
           <button className="btn btn-ghost btn-sm" disabled={pageNo >= pages} onClick={() => setPageNo(pageNo + 1)}>Older →</button>
         </div>
       )}
+    </>
+  );
+}
+
+const AUDIENCE_LABEL = { visitors: 'Visitors (not signed in)', student: 'Students', parent: 'Parents', teacher: 'Teachers' };
+const TONE_LABEL = { info: 'News (green)', success: 'Good news (blue)', warning: 'Heads-up (yellow)', urgent: 'Urgent (red)' };
+const blank = { message: '', linkUrl: '', linkLabel: '', tone: 'info', audience: [], startsAt: '', endsAt: '', dismissible: true, active: true };
+// <input type="datetime-local"> wants local time without a zone
+const toLocal = (d) => { if (!d) return ''; const x = new Date(d); return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+
+function Announcements() {
+  const { data, reload } = useApi('/admin/announcements');
+  const [form, setForm] = useState(null);
+  const [err, setErr] = useState('');
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const toggleAud = (k) => setForm({ ...form, audience: form.audience.includes(k) ? form.audience.filter((x) => x !== k) : [...form.audience, k] });
+
+  async function save(e) {
+    e.preventDefault();
+    setErr('');
+    const body = { ...form, startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null, endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null };
+    try {
+      await api(form._id ? `/admin/announcements/${form._id}` : '/admin/announcements', { method: form._id ? 'PATCH' : 'POST', body });
+      setForm(null); reload();
+    } catch (e2) { setErr(e2.message); }
+  }
+  async function toggle(a) { await api(`/admin/announcements/${a._id}`, { method: 'PATCH', body: { active: !a.active } }); reload(); }
+  async function remove(a) { if (!window.confirm('Delete this announcement?')) return; await api(`/admin/announcements/${a._id}`, { method: 'DELETE' }); reload(); }
+  const state = (a) => {
+    const now = Date.now();
+    if (!a.active) return ['Off', 'pending'];
+    if (a.startsAt && new Date(a.startsAt) > now) return ['Scheduled', 'pending'];
+    if (a.endsAt && new Date(a.endsAt) <= now) return ['Ended', 'failed'];
+    return ['Showing', 'successful'];
+  };
+
+  return (
+    <>
+      <div className="section-head">
+        <p className="muted mt0">Banners appear across the top of every page for the people you choose. Up to three show at once, most urgent first.</p>
+        {!form && <button className="btn btn-primary btn-sm" onClick={() => setForm(blank)}>+ New announcement</button>}
+      </div>
+      {form && (
+        <form className="card form announce-form" onSubmit={save}>
+          <h3 className="mt0">{form._id ? 'Edit announcement' : 'New announcement'}</h3>
+          <label>Message<textarea required rows={2} maxLength={280} value={form.message} onChange={set('message')} placeholder="e.g. Term 1 classes start on 13 January. Book a place for your child now." /></label>
+          <p className="hint right">{form.message.length}/280</p>
+          <div className="row">
+            <label>Link (optional)<input value={form.linkUrl} onChange={set('linkUrl')} placeholder="/tuitions or https://…" /></label>
+            <label>Link text<input value={form.linkLabel} maxLength={40} onChange={set('linkLabel')} placeholder="Find out more" /></label>
+          </div>
+          <label>Style<select value={form.tone} onChange={set('tone')}>{Object.entries(TONE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <fieldset className="aud">
+            <legend>Who sees it</legend>
+            <label className="check"><input type="checkbox" checked={!form.audience.length} onChange={() => setForm({ ...form, audience: [] })} /> Everyone</label>
+            {Object.entries(AUDIENCE_LABEL).map(([k, l]) => <label key={k} className="check"><input type="checkbox" checked={form.audience.includes(k)} onChange={() => toggleAud(k)} /> {l}</label>)}
+          </fieldset>
+          <div className="row">
+            <label>Start showing (optional)<input type="datetime-local" value={form.startsAt} onChange={set('startsAt')} /></label>
+            <label>Stop showing (optional)<input type="datetime-local" value={form.endsAt} onChange={set('endsAt')} /></label>
+          </div>
+          <label className="check"><input type="checkbox" checked={form.dismissible} onChange={set('dismissible')} /> People can close it (it stays closed for them until you edit it)</label>
+          <label className="check"><input type="checkbox" checked={form.active} onChange={set('active')} /> Switched on</label>
+          <p className="small muted">Preview</p>
+          <div className="announce-preview"><AnnouncementLine a={{ ...form, message: form.message || 'Your message appears here.' }} onClose={() => {}} /></div>
+          {err && <p className="alert">{err}</p>}
+          <div className="row-btns"><button className="btn btn-primary">{form._id ? 'Save changes' : 'Post announcement'}</button><button type="button" className="btn btn-ghost" onClick={() => { setForm(null); setErr(''); }}>Cancel</button></div>
+        </form>
+      )}
+      {data && !data.announcements.length && !form && <p className="empty">No announcements yet.</p>}
+      <div className="list">
+        {data?.announcements.map((a) => {
+          const [label, cls] = state(a);
+          return (
+            <div key={a._id} className="list-row">
+              <span className={`dot announce-dot-${a.tone}`} />
+              <div className="grow">
+                <b>{a.message}</b> <span className={`status ${cls}`}>{label}</span>
+                <div className="muted small">
+                  {a.audience.length ? a.audience.map((x) => AUDIENCE_LABEL[x]).join(', ') : 'Everyone'}
+                  {a.startsAt && ` · from ${when(a.startsAt)}`}{a.endsAt && ` · until ${when(a.endsAt)}`}
+                  {a.linkUrl && ` · links to ${a.linkUrl}`} · by {a.createdBy?.name || 'admin'}
+                </div>
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => setForm({ ...blank, ...a, linkUrl: a.linkUrl || '', linkLabel: a.linkLabel || '', startsAt: toLocal(a.startsAt), endsAt: toLocal(a.endsAt) })}>Edit</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => toggle(a)}>{a.active ? 'Switch off' : 'Switch on'}</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => remove(a)}>Delete</button>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function MessageSafety() {
+  const [all, setAll] = useState(false);
+  const { data, reload } = useApi(`/messages/admin/flagged${all ? '?all=1' : ''}`);
+  const act = async (m, body) => { await api(`/messages/admin/messages/${m._id}`, { method: 'PATCH', body }); reload(); };
+  return (
+    <>
+      <div className="section-head">
+        <p className="muted mt0">Messages people reported, and messages to or from students that look like they share contact details or arrange to meet. Support requests are under <Link to="/messages">Messages</Link>.</p>
+        <label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Include reviewed</label>
+      </div>
+      {!data ? <p className="muted">Loading…</p> : !data.items.length ? <p className="empty">Nothing to review. 🎉</p> : (
+        <div className="list">
+          {data.items.map((m) => (
+            <div key={m._id} className={`list-row safety-row ${m.hidden ? 'dim' : ''}`}>
+              <div className="grow">
+                <div className="small muted">{when(m.createdAt)} · {m.sender?.name} ({m.sender?.role}) · {m.conversation?.kind === 'class' ? `class notice, ${m.conversation.tutorial}` : m.conversation?.people.join(' ↔ ')}</div>
+                <p className="safety-body">"{m.body}"</p>
+                <div className="small">
+                  {m.reports.map((r, i) => <span key={i} className="status failed">Reported by {r.by} ({r.role}){r.reason ? `: ${r.reason}` : ''}</span>)}
+                  {m.autoFlags.map((f) => <span key={f} className="status pending">Shares {f}</span>)}
+                  {m.hidden && <span className="status failed">Removed</span>}
+                  {m.reviewedAt && <span className="status successful">Reviewed</span>}
+                </div>
+              </div>
+              <Link className="btn btn-ghost btn-sm" to={`/messages/${m.conversation?._id}`}>Open conversation</Link>
+              <button className="btn btn-ghost btn-sm" onClick={() => act(m, { hidden: !m.hidden, reviewed: true })}>{m.hidden ? 'Restore' : 'Remove message'}</button>
+              {!m.reviewedAt && <button className="btn btn-outline btn-sm" onClick={() => act(m, { reviewed: true })}>Mark reviewed</button>}
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="hint">To stop someone messaging, suspend their account under Users.</p>
     </>
   );
 }

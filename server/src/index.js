@@ -17,6 +17,8 @@ import liveRoutes from './routes/live.js';
 import familyRoutes from './routes/family.js';
 import testRoutes from './routes/tests.js';
 import reviewRoutes from './routes/reviews.js';
+import announcementRoutes, { adminAnnouncements } from './routes/announcements.js';
+import messageRoutes from './routes/messages.js';
 import { startReminderLoop } from './services/reminders.js';
 import { liveVideoEnabled } from './services/daily.js';
 import { migrateBilling } from './migrations.js';
@@ -45,6 +47,9 @@ app.use(express.json({ limit: '1mb' }));
 // Which optional services are switched on, so the site only promises what works
 app.get('/api/features', (_req, res) => res.json({ sms: config.sms.provider !== 'log', video: liveVideoEnabled(), googleClientId: config.google.clientId || null }));
 app.get('/api/health', (_req, res) => res.json({ ok: mongoose.connection.readyState === 1, db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected', paymentsMock: config.paymentsMock }));
+app.use('/api/announcements', announcementRoutes);
+app.use('/api/admin/announcements', adminAnnouncements);
+app.use('/api/messages', messageRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/tutorials', tutorialRoutes);
 app.use('/api/me', meRoutes);

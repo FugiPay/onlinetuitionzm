@@ -30,6 +30,7 @@ export function Privacy() {
         <li><b>Students:</b> school grade, and a parent or guardian's name and phone number.</li>
         <li><b>Teachers:</b> subjects, a short bio, and payout details (bank or mobile money account) so you can be paid. We show only the last 4 digits of your account number on the site.</li>
         <li><b>Learning activity:</b> the tuitions you join, class attendance, test answers and marks, and reviews you write.</li>
+        <li><b>Messages</b> you send and receive on onlinetuitionzm. A student's linked parent or guardian can read the student's conversations, and our team may read messages that are reported or flagged by our safety checks.</li>
         <li><b>Payments:</b> what was paid, when, and its status. Card and mobile money details are entered on Flutterwave's pages, not ours, and we do not see or store card numbers.</li>
         <li><b>Live classes:</b> classes take place by video. Teachers may record a class; recordings are available to the teacher and enrolled students.</li>
         <li><b>Technical information:</b> basic information your browser sends, such as your IP address, used to keep the service secure. Learning Lab stars are kept only on your own device.</li>
@@ -117,6 +118,7 @@ export function Terms() {
       <ul>
         <li>Be respectful. No bullying, harassment, hateful content, or anything unsuitable for children.</li>
         <li>Teachers must keep contact with students to onlinetuitionzm classes and channels the student's parent or guardian knows about.</li>
+        <li>Messages on onlinetuitionzm are only between people linked by a class, and the onlinetuitionzm team. A student's parent or guardian can read the student's conversations. Teachers must not ask students for personal contact details, move conversations to other apps, or arrange to meet in person. We check messages to and from students for safety and may remove messages or suspend accounts.</li>
         <li>Do not record, copy or share classes, recordings or other people's work outside onlinetuitionzm without permission.</li>
         <li>Report anything that worries you to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.</li>
       </ul>
