@@ -81,12 +81,7 @@ function Overview() {
   const c = data.currency;
   return (
     <>
-      {data.pendingTeachers > 0 && (
-        <div className="notice">
-          <span><b>{data.pendingTeachers} teacher{data.pendingTeachers > 1 ? 's' : ''}</b> waiting for approval.</span>
-          <Link className="btn btn-sun btn-sm" to="/admin/teachers">Review now</Link>
-        </div>
-      )}
+      <NeedsYou />
       <div className="stats stats-4">
         <div className="stat good"><span>onlinetuitionzm earnings</span><b>{fmt(data.platformEarnings, c)}</b></div>
         <div className="stat"><span>Commission ({data.commissionPercent}%)</span><b>{fmt(data.enrollmentRevenue.commission, c)}</b></div>
@@ -101,7 +96,62 @@ function Overview() {
       </div>
       <p className="muted small">Student payments total {fmt(data.enrollmentRevenue.gross, c)} across {data.enrollmentRevenue.count} enrollments. Flutterwave's processing fees are not included.</p>
       <Analytics />
+      <OperatorSwitch />
     </>
+  );
+}
+
+const ago = (d) => {
+  if (!d) return '';
+  const days = Math.floor((Date.now() - new Date(d).getTime()) / 86400000);
+  return days < 1 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`;
+};
+
+/** Everything waiting for an admin, each with a link to where it's done */
+function NeedsYou() {
+  const { data } = useApi('/admin/needs-you');
+  if (!data) return null;
+  const items = [
+    ...data.teachersReady.map((t) => ({ key: `t${t._id}`, text: <><b>{t.name}</b> sent their documents and is ready for review{t.checksDone ? ' (checks all ticked)' : ''}</>, when: t.since, to: '/admin/teachers?status=pending_approval', action: 'Review' })),
+    ...data.unansweredSupport.map((c) => ({ key: `c${c._id}`, text: <><b>{c.name}</b>{c.role ? ` (${c.role})` : ''} is waiting for a reply</>, when: c.lastMessageAt, to: `/messages/${c._id}`, action: 'Reply' })),
+    ...(data.openFlags ? [{ key: 'flags', text: <><b>{data.openFlags} message{data.openFlags > 1 ? 's' : ''}</b> flagged or reported</>, to: '/admin/safety', action: 'Check' }] : []),
+    ...(data.refundsProcessing.length ? [{ key: 'refunds', text: <><b>{data.refundsProcessing.length} refund{data.refundsProcessing.length > 1 ? 's' : ''}</b> still processing at Flutterwave</>, to: '/admin/payments', action: 'View' }] : []),
+  ];
+  return (
+    <div className="card needs-you">
+      <h3 className="mt0">Needs you {items.length ? <span className="count-badge">{items.length}</span> : null}</h3>
+      {!items.length && <p className="muted small">Nothing waiting. 🎉</p>}
+      {items.map((i) => (
+        <div key={i.key} className="needs-row">
+          <span className="grow">{i.text}{i.when && <span className="muted small"> · {ago(i.when)}</span>}</span>
+          <Link className="btn btn-outline btn-sm" to={i.to}>{i.action}</Link>
+        </div>
+      ))}
+      {data.teachersWaitingForDocuments > 0 && <p className="muted small">{data.teachersWaitingForDocuments} paid teacher{data.teachersWaitingForDocuments > 1 ? 's haven\'t' : ' hasn\'t'} uploaded documents yet.</p>}
+    </div>
+  );
+}
+
+/** On/off for the operator access (the assistant that sends the daily reminders) */
+function OperatorSwitch() {
+  const { data, reload } = useApi('/admin/operator');
+  const [err, setErr] = useState('');
+  if (!data) return null;
+  async function toggle() {
+    const next = !data.enabled;
+    if (next && !window.confirm('Turn operator access on? It can read sign-up stages (first names only) and send the fixed reminder emails to teachers. It cannot approve, reject, refund or change anything.')) return;
+    setErr('');
+    try { await api('/admin/operator', { method: 'PUT', body: { enabled: next } }); reload(); } catch (e) { setErr(e.message); }
+  }
+  return (
+    <div className="card operator-card">
+      <h3 className="mt0">Operator access {data.enabled ? <span className="status st-active">On</span> : <span className="status">Off</span>}</h3>
+      <p className="small muted">Lets the assistant that runs daily follow-ups see sign-up stages (first names, no contact details, documents or messages) and send the fixed reminder emails to teachers. It can't approve, reject, refund, suspend, delete or edit anything. Every reminder it sends shows in the Activity log as "Operator".</p>
+      {!data.keySet && <p className="small warn-text">OPERATOR_KEY isn't set on Render yet, so it can't be turned on.</p>}
+      {data.lastUsedAt && <p className="small muted">Last used {new Date(data.lastUsedAt).toLocaleString()}</p>}
+      <button className={`btn btn-sm ${data.enabled ? 'btn-ghost' : 'btn-primary'}`} disabled={!data.keySet && !data.enabled} onClick={toggle}>{data.enabled ? 'Turn off' : 'Turn on'}</button>
+      {err && <p className="alert">{err}</p>}
+    </div>
   );
 }
 
@@ -165,7 +215,7 @@ const STATUS_LABEL = {
 };
 
 function Teachers() {
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get('status') || '');
   const { data, reload } = useApi(`/admin/users?role=teacher${status ? `&teacherStatus=${status}` : ''}`);
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
@@ -683,7 +733,7 @@ function ActivityLog() {
     <>
       <table className="table">
         <thead><tr><th>When</th><th>Admin</th><th>What happened</th></tr></thead>
-        <tbody>{data.entries.map((e) => <tr key={e._id}><td className="nowrap">{when(e.createdAt)}</td><td>{e.admin?.name}</td><td>{e.summary || e.action}</td></tr>)}</tbody>
+        <tbody>{data.entries.map((e) => <tr key={e._id}><td className="nowrap">{when(e.createdAt)}</td><td>{e.admin?.name || e.actor}</td><td>{e.summary || e.action}</td></tr>)}</tbody>
       </table>
       {pages > 1 && (
         <div className="pager">

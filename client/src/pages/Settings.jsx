@@ -84,7 +84,7 @@ export default function Settings() {
   const { user, refresh } = useAuth();
   const [form, setForm] = useState({
     name: user.name, phone: user.phone || '', guardianName: user.guardianName || '',
-    guardianPhone: user.guardianPhone || '', smsReminders: user.smsReminders !== false, emailOnMessage: user.emailOnMessage !== false,
+    guardianPhone: user.guardianPhone || '', smsReminders: user.smsReminders !== false, emailOnMessage: user.emailOnMessage !== false, emailReminders: user.emailReminders !== false,
   });
   const [msg, setMsg] = useState('');
   const family = useApi(user.role === 'student' ? '/family/link-code' : null);
@@ -127,6 +127,12 @@ export default function Settings() {
         <input type="checkbox" checked={form.emailOnMessage} onChange={set('emailOnMessage')} />
         Email me when I get a new message
       </label>
+      {user.role === 'teacher' && (
+        <label className="check">
+          <input type="checkbox" checked={form.emailReminders} onChange={set('emailReminders')} />
+          Email me reminders about unfinished steps (documents, payout account, first tuition)
+        </label>
+      )}
       {family.data && (
         <div className="family-code">
           <span>Family code</span>

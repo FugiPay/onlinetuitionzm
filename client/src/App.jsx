@@ -23,6 +23,7 @@ import TakeTest from './pages/TakeTest.jsx';
 import TestEditor from './pages/TestEditor.jsx';
 import TestResults from './pages/TestResults.jsx';
 import { useAuth } from './auth.jsx';
+import Unsubscribe from './pages/Unsubscribe.jsx';
 
 function Private({ children }) {
   const { user, ready } = useAuth();
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="reset-password" element={<ResetPassword />} />
         <Route path="verify-email" element={<VerifyEmail />} />
         <Route path="privacy" element={<Privacy />} />
+        <Route path="unsubscribe" element={<Unsubscribe />} />
         <Route path="terms" element={<Terms />} />
         <Route path="pricing" element={<Pricing />} />
         <Route path="learn" element={<Learn />} />

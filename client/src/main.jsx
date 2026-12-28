@@ -14,6 +14,12 @@ if (import.meta.env.VITE_API_URL) {
   document.head.appendChild(link);
 }
 
+// Remember which invite brought this visitor (?from=code), for sign-up counts by source
+try {
+  const from = new URLSearchParams(window.location.search).get('from');
+  if (from && /^[a-z0-9_-]{1,40}$/i.test(from)) localStorage.setItem('otzm_from', JSON.stringify({ code: from.toLowerCase(), at: Date.now() }));
+} catch { /* private mode */ }
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>

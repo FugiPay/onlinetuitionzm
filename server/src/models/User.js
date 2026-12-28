@@ -48,6 +48,8 @@ const userSchema = new mongoose.Schema(
     phoneVerifiedAt: Date,
     googleId: { type: String, index: { unique: true, sparse: true }, select: false },
     smsReminders: { type: Boolean, default: true },
+    emailReminders: { type: Boolean, default: true }, // reminder emails about unfinished sign-up steps
+    signupSource: { type: String, trim: true, maxlength: 40 }, // invite code from ?from= at sign-up
     emailOnMessage: { type: Boolean, default: true }, // email me when a new message arrives // admin can block any account from signing in
     // Where this teacher's share of student payments settles (a Flutterwave subaccount)
     payout: {

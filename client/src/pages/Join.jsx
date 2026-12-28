@@ -71,6 +71,10 @@ export default function JoinRole() {
     setError('');
     try {
       const body = { ...form, role, acceptTerms: !!form.acceptTerms, guardianConsent: role === 'student' && !!form.guardianConsent };
+      try {
+        const f = JSON.parse(localStorage.getItem('otzm_from') || 'null');
+        if (f && Date.now() - f.at < 30 * 86400000) body.from = f.code; // invite links count for 30 days
+      } catch { /* ignore */ }
       if (role === 'teacher') body.subjects = (form.subjects || '').split(',').map((s) => s.trim()).filter(Boolean);
       if (google) {
         delete body.password;

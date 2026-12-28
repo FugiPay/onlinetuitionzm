@@ -120,3 +120,18 @@ On Render, add once and never change it:
 DOCS_ENCRYPTION_KEY=<a long random string, e.g. from `openssl rand -hex 32`>
 ```
 If you skip it, a key derived from JWT_SECRET is used, so changing JWT_SECRET would make stored documents unreadable. Adding DOCS_ENCRYPTION_KEY later is fine: older documents still open as long as JWT_SECRET hasn't changed.
+
+## Operator access (1.25)
+
+A narrow key for the assistant that runs daily follow-ups. With it, the assistant can:
+- `GET /api/operator/summary?since=YYYY-MM-DD`: teachers and parents by stage (id and first name only), student counts, admin queue counts, sign-ups per day and by invite source.
+- `POST /api/operator/reminders` and `/api/operator/reminders/batch`: send the fixed-wording teacher reminders (with `dryRun: true` to preview). Limits: 3 days between reminders to one person, 2 per stage, 20 a day. Teachers can stop them from Settings or the link in the email.
+
+It can't approve, reject, refund, suspend, delete, edit or write free text, and it is not an admin login.
+
+To turn it on:
+1. Make a key in Terminal: `openssl rand -hex 32`
+2. Render → Environment: `OPERATOR_KEY=<that key>`. Save (the API restarts).
+3. Give the same key to the assistant through the project's secrets, not in chat.
+4. Admin → Overview → Operator access → Turn on. Turn it off there any time.
+Without OPERATOR_KEY the routes don't exist (404).

@@ -12,6 +12,7 @@ import { sendSms } from '../services/sms.js';
 import { issueLinkToken, issueCode, findLinkToken, checkCode, consume } from '../services/authTokens.js';
 import AuthToken from '../models/AuthToken.js';
 import { checksAvailable, sendEmailCheck, sendPhoneCheck } from '../services/verification.js';
+import { checkUnsubscribeToken } from '../services/operator.js';
 
 const router = Router();
 // Count attempts per visitor. Behind Render's proxies req.ip can be a proxy's address, so use the
@@ -56,6 +57,9 @@ function signupFields(body, { withPassword = true } = {}) {
     }
     if (body.guardianConsent !== true) throw new HttpError(400, 'A parent or guardian needs to agree before a student can join');
   }
+  // Invite source (?from=code on the link they arrived from)
+  const from = String(body.from || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+  if (from) data.signupSource = from;
   return { role, data };
 }
 
@@ -233,7 +237,7 @@ router.post('/verify-phone', requireAuth, resetLimiter, async (req, res) => {
 });
 
 router.patch('/me', requireAuth, async (req, res) => {
-  const fields = ['name', 'phone', 'smsReminders', 'emailOnMessage'];
+  const fields = ['name', 'phone', 'smsReminders', 'emailOnMessage', 'emailReminders'];
   if (req.user.role === 'student') fields.push('gradeLevel', 'guardianName', 'guardianPhone');
   if (req.user.role === 'teacher') fields.push('subjects', 'bio');
   const oldPhone = req.user.phone;
@@ -241,6 +245,14 @@ router.patch('/me', requireAuth, async (req, res) => {
   if (req.user.phone !== oldPhone) req.user.phoneVerifiedAt = undefined;
   await req.user.save();
   res.json({ user: req.user.toPublic() });
+});
+
+// One-click "stop these reminder emails" link (works without signing in)
+router.post('/unsubscribe-reminders', resetLimiter, async (req, res) => {
+  const { u, t } = req.body || {};
+  if (!/^[a-f0-9]{24}$/i.test(String(u || '')) || !checkUnsubscribeToken(u, t)) throw new HttpError(400, 'This link is not valid');
+  await User.updateOne({ _id: u }, { emailReminders: false });
+  res.json({ ok: true });
 });
 
 export default router;

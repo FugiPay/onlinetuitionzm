@@ -4,6 +4,9 @@ import { issueLinkToken } from '../services/authTokens.js';
 import { sendEmailCheck } from '../services/verification.js';
 import { sendTeacherApproved, sendTeacherDecision } from '../services/teacherEmails.js';
 import TeacherDocument from '../models/TeacherDocument.js';
+import { getSetting, setSetting } from '../models/Setting.js';
+import { needsYou } from '../services/needsYou.js';
+import { operatorKeySet } from './operator.js';
 import { KEEP_DAYS_AFTER_DECISION } from '../services/teacherDocs.js';
 import { resetUrl } from './auth.js';
 import Tutorial from '../models/Tutorial.js';
@@ -398,6 +401,23 @@ router.post('/payments/:id/refund', async (req, res) => {
   const payment = await Payment.findOne({ _id: req.params.id, status: 'successful' });
   if (!payment) throw new HttpError(404, 'Only successful payments can be refunded');
   res.json({ payment: await refundPayment(req, payment, reason) });
+});
+
+// Things waiting for an admin, for the Overview's "Needs you" list
+router.get('/needs-you', async (_req, res) => {
+  res.json(await needsYou());
+});
+
+// Operator access (the daily follow-up assistant): on/off switch, off by default
+router.get('/operator', async (_req, res) => {
+  res.json({ keySet: operatorKeySet(), enabled: (await getSetting('operator.enabled', false)) === true, lastUsedAt: await getSetting('operator.lastUsedAt') });
+});
+router.put('/operator', async (req, res) => {
+  const enabled = req.body.enabled === true;
+  if (enabled && !operatorKeySet()) throw new HttpError(409, 'Add OPERATOR_KEY (32 or more characters) on Render first');
+  await setSetting('operator.enabled', enabled, req.user._id);
+  await logAdmin(req, enabled ? 'operator.on' : 'operator.off', { summary: `Turned operator access ${enabled ? 'on' : 'off'}` });
+  res.json({ keySet: operatorKeySet(), enabled, lastUsedAt: await getSetting('operator.lastUsedAt') });
 });
 
 // Charts and trends for the Overview tab
