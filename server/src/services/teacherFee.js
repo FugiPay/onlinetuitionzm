@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import User from '../models/User.js';
 import Payment from '../models/Payment.js';
+import Tutorial from '../models/Tutorial.js';
 import { sendEmail, simpleEmail } from './email.js';
 
 /**
@@ -53,4 +54,16 @@ export async function backfillFeePaid() {
     n += r.modifiedCount;
   }
   if (n) console.log(`Fee update: marked ${n} teacher(s) as having paid the onboarding fee.`);
+}
+
+/**
+ * Make a checked teacher's waiting classes live (1.31). A paid class needs a payout account first,
+ * so without one only the free classes go live; the paid ones keep waiting until the account is added.
+ * Returns how many went live.
+ */
+export async function publishWaiting(teacher) {
+  if (!teacherChecked(teacher)) return 0;
+  const filter = { teacher: teacher._id, readyToPublish: true };
+  if (!teacher.payout?.subaccountId) filter.price = { $lte: 0 };
+  return (await Tutorial.updateMany(filter, { published: true, readyToPublish: false })).modifiedCount;
 }

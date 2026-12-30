@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { useApi } from '../useApi.js';
 import { api, BASE, money, priceLabel } from '../api.js';
 import BarChart from '../components/BarChart.jsx';
+import TeacherWhatsApp from '../components/TeacherWhatsApp.jsx';
 import { AnnouncementLine } from '../components/AnnouncementBar.jsx';
 
 export default function Admin() {
@@ -278,6 +279,7 @@ function TeacherRow({ t, reviewOpen, onReview, onReject, onApprove, onSuspend, o
               ? <button className="btn btn-outline btn-sm" onClick={onCallDone}>✓ Call done</button>
               : applying && t.teacherChecks?.nrc && <button className="btn btn-primary btn-sm" onClick={onApprove}>Approve: class goes live</button>
           ) : null}
+          <TeacherWhatsApp key={t._id} t={t} />
           {reviewBtn}
           {!t.disabled && <MessageButton user={t} className="btn btn-ghost btn-sm" />}
           <MoreMenu>

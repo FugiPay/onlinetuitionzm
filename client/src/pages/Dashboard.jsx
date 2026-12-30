@@ -168,7 +168,7 @@ function TeacherHome() {
               <Link to={`/tuitions/${t._id}`}><b>{t.title}</b></Link>
               <div className="muted small">
                 {t.subject} · {t.gradeLevel} · {priceLabel(t)} · {t.enrolledCount}/{t.capacity} students
-                {t.readyToPublish ? <b className="warn-text"> · Goes live once you're checked</b> : !t.published && ' · Hidden (not published)'}
+                {t.readyToPublish ? <b className="warn-text"> · {checked && t.price > 0 && !user.payout?.subaccountId ? 'Goes live once you add your payout account' : "Goes live once you're checked"}</b> : !t.published && ' · Hidden (not published)'}
               </div>
             </div>
             {checked && (

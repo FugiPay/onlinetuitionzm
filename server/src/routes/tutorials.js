@@ -19,11 +19,9 @@ const TEACHER_FIELDS = 'name subjects bio ratingAvg ratingCount';
 // A paid tutorial can only be visible once the teacher has a payout account to settle to.
 function assertCanPublish(tutorial, teacher) {
   const wantsLive = tutorial.published || tutorial.readyToPublish;
-  if (wantsLive && tutorial.price > 0 && !teacher.hasPayout()) {
-    throw new HttpError(400, 'Add your payout account before publishing a paid tuition');
-  }
   // Families only see a class once the teacher is checked (NRC and a short call). Until then it waits, ready.
-  if (!teacherChecked(teacher) && tutorial.published) {
+  // A paid class also waits for a payout account (since 1.31 it saves instead of failing, so new teachers aren't stopped).
+  if (tutorial.published && (!teacherChecked(teacher) || (tutorial.price > 0 && !teacher.hasPayout()))) {
     tutorial.published = false;
     tutorial.readyToPublish = true;
   }

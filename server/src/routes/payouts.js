@@ -4,6 +4,7 @@ import Payment from '../models/Payment.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { listBanks, upsertSubaccount } from '../services/flutterwave.js';
 import { config } from '../config.js';
+import { publishWaiting } from '../services/teacherFee.js';
 import { HttpError, normalizeMobile } from '../utils.js';
 
 const router = Router();
@@ -77,6 +78,7 @@ router.put('/account', async (req, res) => {
     updatedAt: new Date(),
   };
   await teacher.save();
+  await publishWaiting(teacher); // paid classes waiting for this account go live now (if the teacher is checked)
   const { accountNumber: _hidden, ...payout } = teacher.payout.toObject();
   res.json({ payout });
 });

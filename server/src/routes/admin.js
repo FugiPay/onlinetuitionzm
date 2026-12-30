@@ -10,6 +10,7 @@ import { operatorKeySet } from './operator.js';
 import { KEEP_DAYS_AFTER_DECISION } from '../services/teacherDocs.js';
 import { resetUrl } from './auth.js';
 import Tutorial from '../models/Tutorial.js';
+import { publishWaiting } from '../services/teacherFee.js';
 import Payment from '../models/Payment.js';
 import Enrollment from '../models/Enrollment.js';
 import AdminLog from '../models/AdminLog.js';
@@ -100,7 +101,30 @@ router.get('/users', async (req, res) => {
     User.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
     User.countDocuments(filter),
   ]);
-  res.json({ total, users: users.map((u) => u.toPublic()) });
+  let extra = {};
+  const teachers = users.filter((u) => u.role === 'teacher');
+  if (teachers.length) {
+    const ids = teachers.map((u) => u._id);
+    const [cls, docs] = await Promise.all([
+      Tutorial.aggregate([{ $match: { teacher: { $in: ids } } }, { $group: { _id: '$teacher', n: { $sum: 1 } } }]),
+      TeacherDocument.distinct('teacher', { teacher: { $in: ids }, kind: 'nrc' }),
+    ]);
+    const n = Object.fromEntries(cls.map((c) => [String(c._id), c.n]));
+    const nrc = new Set(docs.map(String));
+    extra = Object.fromEntries(teachers.map((u) => [String(u._id), { classCount: n[String(u._id)] || 0, nrcSent: nrc.has(String(u._id)) }]));
+  }
+  res.json({ total, users: users.map((u) => ({ ...u.toPublic(), ...extra[String(u._id)] })) });
+});
+
+// Anthony pressed WhatsApp on a teacher's row (1.31): remember when, so the list shows "messaged on <date>"
+router.post('/teachers/:id/whatsapp', async (req, res) => {
+  const teacher = await User.findOne({ _id: req.params.id, role: 'teacher' });
+  if (!teacher) throw new HttpError(404, 'Teacher not found');
+  teacher.whatsappMessagedAt = new Date();
+  teacher.whatsappMessageStep = String(req.body?.step || '').slice(0, 40);
+  await teacher.save();
+  await logAdmin(req, 'teacher.whatsapp', { type: 'user', id: teacher._id, summary: `Opened WhatsApp to ${teacher.name} (${teacher.whatsappMessageStep})` });
+  res.json({ whatsappMessagedAt: teacher.whatsappMessagedAt });
 });
 
 // Approve / reject / suspend a teacher
@@ -140,7 +164,7 @@ router.patch('/teachers/:id/status', async (req, res) => {
   if (status !== 'active') await Tutorial.updateMany({ teacher: teacher._id }, { published: false });
   // Classes the teacher prepared while waiting go live now
   let wentLive = 0;
-  if (status === 'active') wentLive = (await Tutorial.updateMany({ teacher: teacher._id, readyToPublish: true }, { published: true, readyToPublish: false })).modifiedCount;
+  if (status === 'active') wentLive = await publishWaiting(teacher);
   // Tell them. A failed email never undoes the decision; the admin can send it again.
   let emailed = false;
   if (req.body.notify !== false) {
@@ -180,7 +204,7 @@ router.patch('/teachers/:id/checks', async (req, res) => {
   // Approved teacher whose NRC and call are now both ticked: classes waiting to go live are published.
   // Unticking either hides their classes again.
   let wentLive = 0;
-  if (teacher.teacherStatus === 'active' && c.nrc && c.call) wentLive = (await Tutorial.updateMany({ teacher: teacher._id, readyToPublish: true }, { published: true, readyToPublish: false })).modifiedCount;
+  if (teacher.teacherStatus === 'active' && c.nrc && c.call) wentLive = await publishWaiting(teacher);
   else if (teacher.teacherStatus === 'active') await Tutorial.updateMany({ teacher: teacher._id, published: true }, { published: false, readyToPublish: true });
   const done = ['nrc', 'qualification', 'call'].filter((k) => c[k]);
   await logAdmin(req, 'teacher.checks', { type: 'user', id: teacher._id, summary: `Updated ${teacher.name}'s checks: ${done.length ? done.join(', ') : 'none'} done` });

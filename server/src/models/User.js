@@ -31,6 +31,8 @@ const userSchema = new mongoose.Schema(
     teacherFeePaidAt: Date,
     teacherFeeEmailAt: Date, // "your fee is now due" email
     teacherFeeWaivedAt: Date, // an admin approved this teacher without the onboarding fee
+    whatsappMessagedAt: Date, // admin opened a WhatsApp message to this teacher (1.31)
+    whatsappMessageStep: String,
     teacherApprovalEmailAt: Date, // when the "you're approved" email went out
     // Admin's review checklist for a teacher application
     teacherChecks: {
