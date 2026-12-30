@@ -32,7 +32,7 @@ export function PayFeeButton({ className = 'btn btn-sun btn-sm', children }) {
   );
 }
 
-function ResendEmailButton() {
+export function ResendEmailButton() {
   const [state, setState] = useState('');
   if (state === 'sent') return <span className="ok small">Sent! Check your inbox and spam folder.</span>;
   return (
@@ -67,8 +67,8 @@ export function useTeacherStep() {
   const feeSettled = user.teacherFeePaidAt || user.teacherFeeWaivedAt;
   // Families see a teacher only once they're approved and the team has ticked NRC seen and call done
   if (!isChecked(user)) {
-    if (emailPending) return { step: 'Step 1 of 4', text: <>Confirm your email. We sent a link to <b>{user.email}</b>.</>, action: <ResendEmailButton /> };
-    if (!hasClass) return { step: 'Step 2 of 4', text: 'Set up your first class. Nothing to pay to start.', action: <Link className="btn btn-sun btn-sm" to="/teach/new">Set up a class</Link> };
+    if (!hasClass) return { step: 'Step 1 of 4', text: 'Set up your first class. It takes about 2 minutes and there is nothing to pay.', action: <Link className="btn btn-sun btn-sm" to="/teach/new">Set up a class</Link> };
+    if (emailPending) return { step: 'Step 2 of 4', text: <>Confirm your email. We sent a link to <b>{user.email}</b> (check spam too).</>, action: <ResendEmailButton /> };
     if (!hasNrc) return { step: 'Step 3 of 4', text: 'Upload your NRC so families can see your class.', action: <Link className="btn btn-sun btn-sm" to="/dashboard">Upload NRC</Link> };
     if (!c.call) return { step: 'Step 4 of 4', text: <>Last step: give us a short call (about 5 minutes, have your NRC at hand). Your class goes live straight after.</>, action: <CallUs compact /> };
     return { step: 'Almost there', tone: 'wait', text: 'Thanks for calling! We are finishing your check, and your class goes live as soon as we approve you.', action: <ContactTeamButton>Questions? Message us</ContactTeamButton> };

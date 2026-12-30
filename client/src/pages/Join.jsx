@@ -96,7 +96,7 @@ export default function JoinRole() {
       signIn(res);
       const next = params.get('next');
       if (google && res.created === false) return navigate(res.user.role === 'admin' ? '/admin' : '/dashboard');
-      navigate(next?.startsWith('/') ? next : '/dashboard');
+      navigate(next?.startsWith('/') ? next : res.user.role === 'teacher' ? '/teach/new?welcome=1' : '/dashboard');
     } catch (err) {
       setError(err.message);
       if (google && err.status === 401) setGoogle(null); // expired: pick the Google account again

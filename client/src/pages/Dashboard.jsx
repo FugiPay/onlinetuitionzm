@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { useApi } from '../useApi.js';
 import { api, money, priceLabel } from '../api.js';
@@ -11,7 +11,7 @@ import ExamHub from './ExamHub.jsx';
 import TeacherReviews from './TeacherReviews.jsx';
 import { tintFor } from '../components/TutorialCard.jsx';
 import TeacherDocs from '../components/TeacherDocs.jsx';
-import NextStep, { CallUs, ContactTeamButton, isChecked, PayFeeButton } from '../components/NextStep.jsx';
+import NextStep, { CallUs, ContactTeamButton, isChecked, PayFeeButton, ResendEmailButton } from '../components/NextStep.jsx';
 import { ROLE_THEMES } from '../themes.js';
 
 const TITLES = /^(mr|mrs|ms|miss|dr|prof|sir|madam)\.?$/i;
@@ -131,6 +131,7 @@ function TeacherHome() {
   const { data } = useApi('/tutorials/mine');
   const [openId, setOpenId] = useState(null);
   const [hasNrc, setHasNrc] = useState(null);
+  const [params] = useSearchParams();
 
   if (user.teacherStatus === 'rejected' || user.teacherStatus === 'suspended') {
     return (
@@ -150,8 +151,8 @@ function TeacherHome() {
 
   // Since 1.28: start straight away. Classes stay hidden from families until the NRC check and call.
   const steps = [
-    ['email', 'Confirm your email address', emailDone, null],
-    ['class', 'Set up your first class', hasClass, <Link className="btn btn-sun btn-sm" to="/teach/new">Set up a class</Link>],
+    ['class', 'Set up your first class (about 2 minutes)', hasClass, <Link className="btn btn-sun btn-sm" to="/teach/new">Set up a class</Link>],
+    ['email', <>Confirm your email address. We sent a link to {user.email} (check spam too).</>, emailDone, <ResendEmailButton />],
     ['nrc', 'Upload your NRC', Boolean(hasNrc) || c.nrc, null],
     ['call', 'Give us a short call. Once we approve you, your class goes live.', Boolean(c.call), <CallUs />],
   ];
@@ -188,6 +189,7 @@ function TeacherHome() {
 
   return (
     <>
+      {params.get('saved') && !checked && <p className="ok-note">Your class is saved. Families will see it once we've checked your NRC and had a short call with you.</p>}
       {!checked && (
         <div className="activate card">
           <h2>Start teaching on onlinetuitionzm</h2>

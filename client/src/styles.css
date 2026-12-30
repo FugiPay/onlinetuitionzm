@@ -711,3 +711,9 @@ a.bubble:hover, a.bubble:focus-visible { box-shadow: 0 0 0 3px var(--sun), var(-
 .call-us-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .teacher-search { margin-bottom: .8rem; }
 .teacher-search input { width: 100%; font-size: 1.05rem; padding: .75rem 1rem; border-radius: 12px; border: 1.5px solid var(--line); }
+/* 1.30: the class schedule fits a phone screen */
+.form fieldset { min-width: 0; }
+@media (max-width: 520px) {
+  .form fieldset .row.tight { flex-wrap: wrap; }
+  .form fieldset .row.tight > select, .form fieldset .row.tight > input { flex: 1 1 40%; min-width: 0; }
+}

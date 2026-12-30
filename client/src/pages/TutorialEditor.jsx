@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, DAYS } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useFeatures } from '../features.js';
@@ -16,6 +16,7 @@ export default function TutorialEditor() {
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [t, setT] = useState(id ? null : EMPTY);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -25,9 +26,11 @@ export default function TutorialEditor() {
   }, [id]);
 
   if (user.role !== 'teacher') return <div className="page container"><p className="alert">Only teachers can create tuitions.</p></div>;
-  if (user.teacherStatus !== 'active') {
-    return <div className="page container narrow"><p className="alert">Activate your teacher account first.</p><Link to="/dashboard">Go to my space →</Link></div>;
+  // Since 1.28 every teacher can prepare classes straight after sign-up; only rejected or suspended teachers can't
+  if (['rejected', 'suspended'].includes(user.teacherStatus)) {
+    return <div className="page container narrow"><p className="alert">{user.teacherStatus === 'suspended' ? 'Your teacher account is suspended.' : "Your teacher application wasn't approved."}</p><Link to="/dashboard">Go to my space →</Link></div>;
   }
+  const checked = isChecked(user);
   if (!t) return <div className="page container muted">{error || 'Loading…'}</div>;
 
   const set = (k, v) => setT({ ...t, [k]: v });
@@ -47,7 +50,7 @@ export default function TutorialEditor() {
     };
     try {
       const res = await api(id ? `/tutorials/${id}` : '/tutorials', { method: id ? 'PATCH' : 'POST', body });
-      navigate(`/tuitions/${res.tutorial._id}`);
+      navigate(checked ? `/tuitions/${res.tutorial._id}` : '/dashboard?saved=1');
     } catch (err) {
       setError(err.message);
       setSaving(false);
@@ -56,7 +59,10 @@ export default function TutorialEditor() {
 
   return (
     <div className="page container narrow">
-      <h1>{id ? 'Edit tuition' : 'New tuition'}</h1>
+      <h1>{id ? 'Edit tuition' : params.get('welcome') ? 'Welcome! Set up your first class' : 'New tuition'}</h1>
+      {!checked && !id && (
+        <p className="notice">Takes about 2 minutes, and you can change anything later. Your class stays private until we've seen your NRC and had a short call with you. Nothing to pay to start.</p>
+      )}
       <form className="card form" onSubmit={save}>
         <label>Title<input required value={t.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Grade 7 Maths Exam Prep" /></label>
         <div className="row">
